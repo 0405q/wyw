@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>乌格 · 文言文学习小伙伴</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root{
+      --primary-color: #8b4513;
+      --primary-dark: #6e3510;
+      --secondary-color: #d4a76a;
+      --accent-color: #a0522d;
+      --paper-bg: #f9f3e9;
+      --paper-bg-2: #f5f0e8;
+      --ink-black: #3e2723;
+      --dark-text: #3e2723;
+      --light-text: #5d4037;
+      --border-color: #d7ccc8;
+      --shadow: 0 4px 12px rgba(139, 69, 19, 0.10);
+      --transition: all 0.3s ease;
+    }
+
+    body{
+      font-family: 'Noto Serif SC', serif;
+      background-color: var(--paper-bg);
+      background-image:
+        url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 70c18-26 40-35 65-30 12 3 22 10 35 8 6-1 9-3 15-8v15c-7 5-12 7-18 8-14 2-24-6-37-10-23-7-42 1-60 25z' fill='%238b4513' fill-opacity='0.04'/%3E%3C/svg%3E");
+      color: var(--dark-text);
+      line-height: 1.6;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    /* 粒子背景 Canvas（与首页一致风格） */
+    #particle-canvas{
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    header{
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 50%, #cd853f 100%);
+      background-size: 200% 200%;
+      animation: headerShimmer 8s ease-in-out infinite;
+      color: #fff;
+      padding: 1.2rem 0;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    header::before{
+      content: "";
+      position: absolute; inset: 0;
+      opacity: 0.28;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4z' fill='%23ffffff' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+    }
+    @keyframes headerShimmer { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .header-inner{
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+    .logo{ display: flex; align-items: center; gap: 14px; }
+    .logo-img{
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(255,255,255,0.6);
+      background: #fff;
+    }
+    .logo-text h1{ font-family: 'Ma Shan Zheng', cursive; font-size: 1.8rem; font-weight: normal; letter-spacing: 2px; }
+    .logo-text p{ font-size: 0.85rem; opacity: 0.9; }
+    nav a{
+      color: #fff; text-decoration: none;
+      font-size: 1rem; padding: 8px 14px;
+      border-radius: 6px; transition: var(--transition);
+    }
+    nav a:hover{ background: rgba(255,255,255,0.15); }
+    nav a.active{ background: rgba(255,255,255,0.22); }
+
+    .user-box{
+      display: flex; align-items: center; gap: 10px;
+      color: #fff;
+    }
+    .user-name{ font-size: 0.95rem; opacity: 0.95; }
+    .logout-btn{
+      background: rgba(255,255,255,0.15);
+      color: #fff; border: none;
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: var(--transition);
+    }
+    .logout-btn:hover{ background: rgba(255,255,255,0.3); }
+
+    .container{
+      max-width: 1400px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel{
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+    }
+    .panel-header{
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #fdfaf4, #f9f3e9);
+    }
+    .panel-header h2{
+      font-size: 1.15rem;
+      color: var(--ink-black);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-header .sub{ font-size: 0.82rem; color: var(--light-text); }
+
+    /* 宠物形象区 */
+    .pet-showcase{
+      padding: 20px;
+      text-align: center;
+    }
+    .pet-avatar{
+      width: 150px; height: 150px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 4px solid var(--secondary-color);
+      box-shadow: 0 8px 24px rgba(91,141,184,0.25);
+      margin: 0 auto;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+    .pet-avatar.talking{ animation: bounce 0.6s ease infinite; }
+    @keyframes bounce{ 0%,100%{ transform: translateY(0);} 50%{ transform: translateY(-8px);} }
+    .pet-name{
+      font-family: 'Ma Shan Zheng', cursive;
+      font-size: 1.8rem;
+      color: var(--primary-dark);
+      margin-top: 12px;
+    }
+    .pet-desc{
+      color: var(--light-text);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    /* 历史对话栏 */
+    .history-bar{
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-color);
+      background: #fdfaf4;
+    }
+    .history-title{
+      font-size: 0.82rem;
+      color: var(--light-text);
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .history-list{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .history-item{
+      padding: 8px 14px;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--dark-text);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .history-item::before{
+      content: '\f15c';
+      font-family: 'Font Awesome 6 Free';
+      font-weight: 900;
+      font-size: 0.8rem;
+      color: var(--accent-color);
+      flex-shrink: 0;
+    }
+    .history-item:hover{ border-color: var(--accent-color); color: var(--accent-color); }
+    .history-item.active{ background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+    .history-item.active::before{ color: #fff; }
+    .history-empty{ font-size: 0.82rem; color: var(--light-text); }
+
+    /* 聊天区 */
+    .chat-area{
+      display: flex;
+      flex-direction: column;
+      height: 480px;
+    }
+    .chat-messages{
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: #fdfaf4;
+    }
+    .msg{ display: flex; gap: 10px; max-width: 85%; }
+    .msg.user{ align-self: flex-end; flex-direction: row-reverse; }
+    .msg .avatar{
+      width: 36px; height: 36px; border-radius: 50%;
+      object-fit: cover; flex-shrink: 0;
+      border: 1px solid var(--border-color);
+    }
+    .msg .bubble{
+      padding: 10px 14px;
+      border-radius: 14px;
+      line-height: 1.7;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.assistant .bubble{
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-top-left-radius: 4px;
+      color: var(--dark-text);
+    }
+    .msg.user .bubble{
+      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+      color: #fff;
+      border-top-right-radius: 4px;
+    }
+    .msg .name{ font-size: 0.75rem; color: var(--light-text); margin-bottom: 2px; }
+    .msg.user .name{ text-align: right; }
+
+    .chat-input-wrap{
+      display: flex;
+      gap: 10px;
+      padding: 14px;
+      border-top: 1px solid var(--border-color);
+      background: #fff;
+    }
+    .chat-input{
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 22px;
+      border: 1px solid var(--border-color);
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: var(--transition);
+    }
+    .chat-input:focus{
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(91,141,184,0.15);
+    }
+    .send-btn{
+      width: 46px; height: 46px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+      color: #fff;
+      cursor: pointer;
+      font-size: 1.1rem;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+    .send-btn:hover{ transform: scale(1.05); }
+    .send-btn:disabled{ opacity: 0.5; cursor: not-allowed; }
+
+    .typing-dots{ display: inline-flex; gap: 4px; align-items: center; }
+    .typing-dots span{
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--primary-color);
+      animation: blink 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2){ animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3){ animation-delay: 0.4s; }
+    @keyframes blink{ 0%,60%,100%{ opacity: 0.25;} 30%{ opacity: 1;} }
+
+    /* 图谱区 */
+    .graph-wrap{ height: 560px; position: relative; }
+    #graph-chart{ width: 100%; height: 100%; }
+    .graph-actions{
+      display: flex; align-items: center; gap: 12px;
+    }
+    .clear-graph-btn{
+      border: 1px solid rgba(192, 57, 43, 0.4);
+      background: #fff;
+      color: #c0392b;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      transition: var(--transition);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .clear-graph-btn:hover{ background: #c0392b; color: #fff; }
+    .trash-bin{
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      width: 78px;
+      height: 78px;
+      background: rgba(255,255,255,0.92);
+      border: 2px dashed #c0392b;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #c0392b;
+      z-index: 10;
+      transition: var(--transition);
+      pointer-events: auto;
+    }
+    .trash-bin i{ font-size: 1.6rem; }
+    .trash-bin span{ font-size: 0.72rem; }
+    .trash-bin.drag-over{
+      background: #c0392b;
+      color: #fff;
+      border-style: solid;
+      transform: scale(1.12);
+      box-shadow: 0 6px 20px rgba(192,57,43,0.4);
+    }
+    .graph-stats{
+      display: flex; gap: 18px;
+      padding: 10px 20px;
+      border-top: 1px solid var(--border-color);
+      background: #fff;
+      flex-wrap: wrap;
+    }
+    .stat-item{ display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--light-text); }
+    .stat-item b{ color: var(--primary-dark); font-size: 1.05rem; }
+    .graph-empty{
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--light-text);
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .graph-empty i{ font-size: 3rem; color: var(--secondary-color); }
+
+    .new-chat-btn{
+      border: none;
+      background: linear-gradient(135deg, var(--accent-color), #cd853f);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.9rem;
+      transition: var(--transition);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .new-chat-btn:hover{ transform: translateY(-1px); box-shadow: 0 6px 14px rgba(139, 69, 19, 0.3); }
+
+    @media (max-width: 1000px){
+      .container{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <img src="/figure/bird.jpg" class="logo-img" alt="乌格" />
+        <div class="logo-text">
+          <h1>乌格 · 文言文学习小伙伴</h1>
+          <p>陪你读诗、学古文，边聊边构建你的知识图谱</p>
+        </div>
+      </div>
+      <nav>
+        <a href="/">首页</a>
+        <a href="/resource-library">资源库</a>
+        <a href="/pet" class="active">乌格小宠物</a>
+      </nav>
+      <div class="user-box">
+        <span class="user-name" id="user-name">未登录</span>
+        <button class="logout-btn" id="logout-btn" title="退出登录"><i class="fas fa-sign-out-alt"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- 左：宠物 + 聊天 -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2><i class="fas fa-comments" style="color:var(--primary-color)"></i> 和乌格聊天</h2>
+        <button class="new-chat-btn" id="new-chat-btn"><i class="fas fa-plus"></i> 新对话</button>
+      </div>
+      <div class="pet-showcase">
+        <img src="/figure/bird.jpg" class="pet-avatar" id="pet-avatar" alt="乌格" />
+        <div class="pet-name">乌格</div>
+        <div class="pet-desc">一只爱读竹简的小书童鸟，啾~ 有什么想聊的古文？</div>
+      </div>
+      <div class="history-bar">
+        <div class="history-title"><i class="fas fa-history"></i> 历史对话</div>
+        <div class="history-list" id="history-list">
+          <div class="history-empty">加载中…</div>
+        </div>
+      </div>
+      <div class="chat-area">
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg assistant">
+            <img src="/figure/bird.jpg" class="avatar" alt="乌格" />
+            <div>
+              <div class="name">乌格</div>
+              <div class="bubble">你好呀，我是乌格！啾~ 想聊唐诗、宋词还是古文？或者问我某个字词的意思，我都能陪你一起琢磨～</div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-wrap">
+          <input class="chat-input" id="chat-input" placeholder="输入你想问的，比如：'举头望明月'出自哪首诗？" />
+          <button class="send-btn" id="send-btn"><i class="fas fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：知识图谱 -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2><i class="fas fa-project-diagram" style="color:var(--accent-color)"></i> 我的知识图谱</h2>
+        <div class="graph-actions">
+          <span class="sub">拖节点到垃圾桶可删除</span>
+          <button class="clear-graph-btn" id="clear-graph-btn" title="一键清空知识图谱"><i class="fas fa-eraser"></i> 一键清空</button>
+        </div>
+      </div>
+      <div class="graph-wrap">
+        <div id="graph-chart"></div>
+        <div class="trash-bin" id="trash-bin" title="把节点拖到这里删除">
+          <i class="fas fa-trash-alt"></i>
+          <span>垃圾桶</span>
+        </div>
+        <div class="graph-empty" id="graph-empty" style="display:none;">
+          <i class="fas fa-seedling"></i>
+          <p>知识图谱还是空的～<br>和乌格聊聊文言文，图谱就会慢慢长出来啦！</p>
+        </div>
+      </div>
+      <div class="graph-stats" id="graph-stats">
+        <div class="stat-item"><i class="fas fa-circle-nodes"></i> 节点 <b id="stat-nodes">0</b></div>
+        <div class="stat-item"><i class="fas fa-link"></i> 关系 <b id="stat-edges">0</b></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var sessionId = null;
+    var chatMessagesEl = document.getElementById('chat-messages');
+    var chatInput = document.getElementById('chat-input');
+    var sendBtn = document.getElementById('send-btn');
+    var petAvatar = document.getElementById('pet-avatar');
+    var newChatBtn = document.getElementById('new-chat-btn');
+    var graphChart = echarts.init(document.getElementById('graph-chart'));
+    var graphEmpty = document.getElementById('graph-empty');
+
+    // ===== 登录状态检查与用户信息 =====
+    var currentUser = null;
+    function loadCurrentUser(){
+      return fetch('/api/auth/me')
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success || !d.user){
+            // 未登录，跳转登录页
+            window.location.href = '/login';
+            return null;
+          }
+          currentUser = d.user;
+          document.getElementById('user-name').textContent = d.user.nickname || d.user.username;
+          return d.user;
+        });
+    }
+
+    // 退出登录
+    document.getElementById('logout-btn').addEventListener('click', async function(){
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    // 全局 fetch 拦截：遇到 401 未登录时跳转登录页
+    var _origFetch = window.fetch;
+    window.fetch = function(){
+      return _origFetch.apply(this, arguments).then(function(resp){
+        if (resp.status === 401){
+          window.location.href = '/login';
+        }
+        return resp;
+      });
+    };
+
+    var TYPE_COLORS = {
+      '诗人': '#c0392b', '人物': '#c0392b', '作者': '#c0392b',
+      '作品': '#2980b9', '篇目': '#27ae60', '诗': '#2980b9', '词': '#2980b9',
+      '朝代': '#8e44ad', '字词': '#e67e22', '概念': '#f1c40f',
+      '流派': '#16a085', '题材': '#d35400',
+      '地点': '#1abc9c', '词牌名': '#e74c3c', '典故': '#9b59b6'
+    };
+
+    function colorFor(type){
+      return TYPE_COLORS[type] || '#7f8c8d';
+    }
+
+    function appendMessage(role, content, name){
+      var msgDiv = document.createElement('div');
+      msgDiv.className = 'msg ' + role;
+      if (role === 'assistant'){
+        // 乌格显示头像
+        msgDiv.innerHTML = '<img src="/figure/bird.jpg" class="avatar" alt="乌格" />' +
+          '<div><div class="name">乌格</div><div class="bubble"></div></div>';
+      } else {
+        // 用户消息不显示头像
+        msgDiv.innerHTML = '<div><div class="name">我</div><div class="bubble"></div></div>';
+      }
+      msgDiv.querySelector('.bubble').textContent = content;
+      chatMessagesEl.appendChild(msgDiv);
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    function showTyping(){
+      var msgDiv = document.createElement('div');
+      msgDiv.className = 'msg assistant';
+      msgDiv.id = 'typing-indicator';
+      msgDiv.innerHTML = '<img src="/figure/bird.jpg" class="avatar" alt="乌格" />' +
+        '<div><div class="name">乌格</div><div class="bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div></div>';
+      chatMessagesEl.appendChild(msgDiv);
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+    function hideTyping(){
+      var t = document.getElementById('typing-indicator');
+      if (t) t.remove();
+    }
+
+    async function sendMessage(){
+      var text = chatInput.value.trim();
+      if (!text) return;
+      if (!sessionId){
+        var res = await fetch('/api/pet/session', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) });
+        var d = await res.json();
+        sessionId = d.session_id;
+      }
+      appendMessage('user', text, '我');
+      chatInput.value = '';
+      sendBtn.disabled = true;
+      petAvatar.classList.add('talking');
+      showTyping();
+
+      try{
+        var resp = await fetch('/api/pet/chat', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ session_id: sessionId, message: text })
+        });
+        var data = await resp.json();
+        hideTyping();
+        petAvatar.classList.remove('talking');
+        if (data.success){
+          appendMessage('assistant', data.reply, '乌格');
+          if (data.graph_added > 0){
+            loadGraph();
+          }
+          loadHistorySessions();
+        } else {
+          appendMessage('assistant', '（出错了：' + (data.error || '未知错误') + '）', '乌格');
+        }
+      } catch(e){
+        hideTyping();
+        petAvatar.classList.remove('talking');
+        appendMessage('assistant', '（网络出问题了，稍后再试试吧）', '乌格');
+      } finally {
+        sendBtn.disabled = false;
+        chatInput.focus();
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    chatInput.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+    });
+
+    newChatBtn.addEventListener('click', function(){
+      sessionId = null;
+      chatMessagesEl.innerHTML = '';
+      appendMessage('assistant', '新对话开始啦！啾~ 想聊点什么古文呢？', '乌格');
+      document.querySelectorAll('.history-item').forEach(function(it){ it.classList.remove('active'); });
+    });
+
+    function loadGraph(){
+      fetch('/api/pet/graph')
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) return;
+          var nodes = d.data.nodes || [];
+          var edges = d.data.edges || [];
+          document.getElementById('stat-nodes').textContent = nodes.length;
+          document.getElementById('stat-edges').textContent = edges.length;
+
+          if (nodes.length === 0){
+            graphChart.clear();
+            graphEmpty.style.display = 'flex';
+            document.getElementById('graph-chart').style.display = 'none';
+            return;
+          }
+          graphEmpty.style.display = 'none';
+          document.getElementById('graph-chart').style.display = 'block';
+
+          var echNodes = nodes.map(function(n){
+            return {
+              id: String(n.id),
+              name: n.name,
+              symbolSize: 30,
+              category: n.entity_type || '未分类',
+              itemStyle: { color: colorFor(n.entity_type) },
+              label: { show: true, fontSize: 12, color: '#3e2723' }
+            };
+          });
+          var echEdges = edges.map(function(e){
+            return {
+              source: String(e.source_id),
+              target: String(e.target_id),
+              label: { show: true, formatter: e.relation, fontSize: 10, color: '#a0522d' },
+              lineStyle: { color: '#d7ccc8', width: 1.5, curveness: 0.1 }
+            };
+          });
+
+          var categories = [];
+          var seen = {};
+          nodes.forEach(function(n){
+            var t = n.entity_type || '未分类';
+            if (!seen[t]){ seen[t] = true; categories.push({ name: t, itemStyle: { color: colorFor(t) } }); }
+          });
+
+          graphChart.setOption({
+            tooltip: { formatter: function(p){
+              if (p.dataType === 'edge') return p.data.label.formatter || '';
+              return p.name + (p.data.category ? '（' + p.data.category + '）' : '');
+            }},
+            legend: categories.length > 0 ? [{ data: categories.map(c => c.name), bottom: 0, textStyle: { fontSize: 11 } }] : [],
+            series: [{
+              type: 'graph',
+              layout: 'force',
+              data: echNodes,
+              links: echEdges,
+              categories: categories,
+              roam: true,
+              draggable: true,
+              force: { repulsion: 180, edgeLength: 90, gravity: 0.08 },
+              label: { show: true, position: 'right', fontSize: 12 },
+              lineStyle: { color: '#d7ccc8', width: 1.5 },
+              emphasis: { focus: 'adjacency', lineStyle: { width: 3 } }
+            }]
+          }, true);
+
+          // ===== 拖拽节点到垃圾桶删除 =====
+          setupTrashDrop();
+        })
+        .catch(function(){});
+    }
+
+    // ===== 垃圾桶拖拽删除逻辑 =====
+    var draggingNodeId = null;
+    var trashDropBound = false;
+
+    function setupTrashDrop(){
+      var trash = document.getElementById('trash-bin');
+      if (!trash) return;
+
+      // 仅绑定一次，避免重复
+      if (trashDropBound) return;
+      trashDropBound = true;
+
+      // 用 ECharts 图表事件（不触碰 zrender 内部事件，避免破坏力导向图拖拽）
+      graphChart.on('mousedown', function(params){
+        // 记录被按下的节点 id（params.data.id 为节点数据里的 id）
+        if (params.dataType === 'node' && params.data && params.data.id !== undefined){
+          draggingNodeId = String(params.data.id);
+        }
+      });
+
+      // 监听全局鼠标释放，判断是否落在垃圾桶上
+      document.addEventListener('mouseup', function(e){
+        if (draggingNodeId !== null){
+          var rect = trash.getBoundingClientRect();
+          var over = e.clientX >= rect.left && e.clientX <= rect.right &&
+                     e.clientY >= rect.top && e.clientY <= rect.bottom;
+          if (over){
+            var nodeId = draggingNodeId;
+            draggingNodeId = null;
+            trash.classList.remove('drag-over');
+            deleteNode(nodeId);
+          }
+        }
+        draggingNodeId = null;
+        trash.classList.remove('drag-over');
+      });
+
+      // 拖拽经过垃圾桶时高亮（可选视觉反馈）
+      document.addEventListener('mousemove', function(e){
+        if (draggingNodeId !== null){
+          var rect = trash.getBoundingClientRect();
+          var over = e.clientX >= rect.left && e.clientX <= rect.right &&
+                     e.clientY >= rect.top && e.clientY <= rect.bottom;
+          trash.classList.toggle('drag-over', over);
+        }
+      });
+    }
+
+    function deleteNode(nodeId){
+      if (!nodeId) return;
+      fetch('/api/pet/graph/entity/' + nodeId, { method: 'DELETE' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.success){
+            loadGraph();
+          } else {
+            alert(d.error || '删除失败');
+          }
+        })
+        .catch(function(){});
+    }
+
+    // 清空图谱按钮
+    document.getElementById('clear-graph-btn').addEventListener('click', function(){
+      if (!confirm('确定要一键清空整个知识图谱吗？此操作不可恢复。')) return;
+      fetch('/api/pet/graph', { method: 'DELETE' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.success){
+            loadGraph();
+          }
+        })
+        .catch(function(){});
+    });
+
+    // ===== 历史会话 =====
+    function loadHistorySessions(){
+      fetch('/api/pet/sessions')
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) return;
+          var list = d.data || [];
+          var el = document.getElementById('history-list');
+          if (!el) return;
+          el.innerHTML = '';
+          if (list.length === 0){
+            el.innerHTML = '<div class="history-empty">暂无历史对话</div>';
+            return;
+          }
+          list.forEach(function(s){
+            var item = document.createElement('div');
+            item.className = 'history-item' + (s.id === sessionId ? ' active' : '');
+            item.setAttribute('data-id', s.id);
+            var title = s.title || ('对话 ' + s.id);
+            item.textContent = title;
+            item.addEventListener('click', function(){
+              openSession(s.id);
+            });
+            el.appendChild(item);
+          });
+        })
+        .catch(function(){});
+    }
+
+    function openSession(sid){
+      sessionId = sid;
+      fetch('/api/pet/history?session_id=' + sid)
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) return;
+          chatMessagesEl.innerHTML = '';
+          var msgs = d.data || [];
+          if (msgs.length === 0){
+            appendMessage('assistant', '这个对话还没有内容呢～', '乌格');
+          } else {
+            msgs.forEach(function(m){
+              appendMessage(m.role, m.content, m.role === 'assistant' ? '乌格' : '我');
+            });
+          }
+          // 高亮当前会话
+          document.querySelectorAll('.history-item').forEach(function(it){
+            it.classList.toggle('active', parseInt(it.getAttribute('data-id')) === sid);
+          });
+        })
+        .catch(function(){});
+    }
+
+    loadCurrentUser().then(function(user){
+      if (user){
+        loadGraph();
+        loadHistorySessions();
+      }
+    });
+    window.addEventListener('resize', function(){ graphChart.resize(); });
+
+    /* ===== 轻量粒子背景：与首页同风格 ===== */
+    (function() {
+      'use strict';
+      var canvas = document.getElementById('particle-canvas');
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      var particles = [];
+      var mouseX = -999, mouseY = -999;
+      var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      var particleCount = isMobile ? 20 : 60;
+
+      function Particle() {
+        this.x = Math.random() * (canvas.width || window.innerWidth);
+        this.y = Math.random() * (canvas.height || window.innerHeight);
+        this.vx = (Math.random() - 0.5) * 0.3;
+        this.vy = (Math.random() - 0.5) * 0.3 - 0.1;
+        this.size = Math.random() * 2 + 0.5;
+        this.alpha = Math.random() * 0.3 + 0.1;
+        this.baseAlpha = this.alpha;
+        this.color = 'rgba(212, 167, 106, ';
+      }
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        if (particles.length === 0) {
+          for (var i = 0; i < particleCount; i++) particles.push(new Particle());
+        }
+      }
+      function dist(ax, ay, bx, by) { return Math.sqrt((ax-bx)*(ax-bx)+(ay-by)*(ay-by)); }
+      function animate() {
+        var w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        var mouseRadius = 120;
+        particles.forEach(function(p) {
+          var dx = p.x - mouseX, dy = p.y - mouseY;
+          var d = dist(p.x, p.y, mouseX, mouseY);
+          if (d < mouseRadius && mouseX > 0) {
+            var force = (mouseRadius - d) / mouseRadius * 0.5;
+            p.vx += (dx / d) * force;
+            p.vy += (dy / d) * force;
+          }
+          p.x += p.vx; p.y += p.vy;
+          p.vx *= 0.99; p.vy *= 0.99;
+          p.vx = Math.max(-0.5, Math.min(0.5, p.vx));
+          p.vy = Math.max(-0.5, Math.min(0.5, p.vy));
+          if (p.x < 0 || p.x > w) p.vx *= -1;
+          if (p.y < 0 || p.y > h) { p.y = 0; p.vy = Math.random() * 0.2; }
+          p.alpha = p.baseAlpha * (0.7 + 0.3 * Math.sin(Date.now() * 0.001 + p.x * 0.01));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color + p.alpha + ')';
+          ctx.fill();
+        });
+        requestAnimationFrame(animate);
+      }
+      function init() {
+        resize();
+        window.addEventListener('resize', resize);
+        document.addEventListener('mousemove', function(e){ mouseX = e.clientX; mouseY = e.clientY; });
+        document.addEventListener('mouseleave', function(){ mouseX = -999; mouseY = -999; });
+        animate();
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    })();
+  </script>
+</body>
+</html>

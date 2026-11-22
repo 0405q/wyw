@@ -4,15 +4,19 @@
 
 ## 一、数据落地方式
 
-- **存储**：SQLite（默认文件 `resource_library.sqlite3`）
-- **初始化**：应用首次运行会自动建表并写入种子数据
+- **存储**：SQL Server（LocalDB，默认实例 `(localdb)\MSSQLLocalDB`，数据库名 `resource_library`）
+- **连接驱动**：pyodbc + `ODBC Driver 17 for SQL Server`，Windows 身份认证
+- **初始化**：应用首次运行会自动建库、建表并写入种子数据
   - 触发点：访问首页 `/` 或任意 ` /api/library/* ` 接口时
 - **实现文件**：`resource_library_db.py`
   - **建表**：`create_tables`
   - **初始化**：`ensure_initialized`
   - **查询**：`list_categories` / `list_facets` / `list_items` / `get_item`
 
-> 如需自定义数据库路径，可设置环境变量 `RESOURCE_LIBRARY_DB_PATH`。
+> 连接配置通过环境变量（`.env`）指定：
+> - `SQL_SERVER`（默认 `(localdb)\MSSQLLocalDB`）
+> - `SQL_DATABASE`（默认 `resource_library`）
+> - `SQL_TRUSTED_CONNECTION`（默认 `yes`，Windows 认证；改为 `no` 时用 `SQL_USERNAME` / `SQL_PASSWORD`）
 
 ## 二、分类结构与拓展内容
 
@@ -72,8 +76,13 @@
 
 ## 六、运行方式
 
-1. 安装依赖（如你原项目已能运行可跳过）
-2. 确保已配置 `DASHSCOPE_API_KEY`
+1. 安装依赖：
+
+```bash
+pip install -r requirements.txt
+```
+
+2. 确保已配置 `DEEPSEEK_API_KEY`（在 `.env` 中）
 3. 启动：
 
 ```bash

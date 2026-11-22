@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 / 注册 - 文言文智能助手</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root{
+      --primary-color: #8b4513;
+      --secondary-color: #d4a76a;
+      --accent-color: #a0522d;
+      --paper-bg: #f9f3e9;
+      --paper-bg-2: #f5f0e8;
+      --dark-text: #3e2723;
+      --light-text: #5d4037;
+      --border-color: #d7ccc8;
+      --shadow: 0 4px 12px rgba(139, 69, 19, 0.10);
+      --transition: all 0.3s ease;
+    }
+
+    body{
+      font-family: 'Noto Serif SC', serif;
+      background-color: var(--paper-bg);
+      background-image:
+        url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 70c18-26 40-35 65-30 12 3 22 10 35 8 6-1 9-3 15-8v15c-7 5-12 7-18 8-14 2-24-6-37-10-23-7-42 1-60 25z' fill='%238b4513' fill-opacity='0.04'/%3E%3C/svg%3E");
+      color: var(--dark-text);
+      line-height: 1.6;
+      min-height: 100vh;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #particle-canvas{
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: -1; pointer-events: none;
+    }
+
+    header{
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 50%, #cd853f 100%);
+      background-size: 200% 200%;
+      animation: headerShimmer 8s ease-in-out infinite;
+      color: #fff;
+      padding: 1.5rem 0;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    header::before{
+      content: ""; position: absolute; inset: 0;
+      opacity: 0.28; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7z' fill='%23ffffff' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+    }
+    @keyframes headerShimmer { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .header-inner{
+      max-width: 1400px; margin: 0 auto; padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: relative; z-index: 2;
+    }
+    .logo{ display: flex; align-items: center; gap: 14px; }
+    .logo i{ font-size: 2.2rem; color: var(--secondary-color); }
+    .logo-text h1{ font-family: 'Ma Shan Zheng', cursive; font-size: 2rem; font-weight: normal; letter-spacing: 2px; }
+    .logo-text p{ font-size: 0.85rem; opacity: 0.9; }
+    nav a{
+      color: #fff; text-decoration: none;
+      font-size: 1rem; padding: 8px 14px; border-radius: 6px;
+      transition: var(--transition);
+    }
+    nav a:hover{ background: rgba(255,255,255,0.15); }
+    nav a.active{ background: rgba(255,255,255,0.22); }
+
+    .auth-wrap{
+      flex: 1;
+      display: flex; align-items: center; justify-content: center;
+      padding: 40px 20px;
+    }
+    .auth-card{
+      background: #fff;
+      width: 100%; max-width: 420px;
+      border-radius: 18px;
+      box-shadow: 0 8px 32px rgba(139, 69, 19, 0.15);
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+    }
+    .auth-tabs{
+      display: flex;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .auth-tabs button{
+      flex: 1; padding: 16px;
+      background: #fdfaf4;
+      border: none;
+      font-family: inherit;
+      font-size: 1.05rem;
+      color: var(--light-text);
+      cursor: pointer;
+      transition: var(--transition);
+      border-bottom: 3px solid transparent;
+    }
+    .auth-tabs button.active{
+      color: var(--primary-color);
+      background: #fff;
+      border-bottom-color: var(--primary-color);
+      font-weight: 700;
+    }
+    .auth-body{ padding: 30px 32px; }
+    .auth-body h2{
+      font-family: 'Ma Shan Zheng', cursive;
+      font-size: 1.6rem; color: var(--dark-text);
+      font-weight: normal; margin-bottom: 6px;
+    }
+    .auth-body .sub{ font-size: 0.85rem; color: var(--light-text); margin-bottom: 22px; }
+    .field{ margin-bottom: 18px; }
+    .field label{ display: block; font-size: 0.9rem; color: var(--dark-text); margin-bottom: 6px; }
+    .field input{
+      width: 100%; padding: 12px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-family: inherit; font-size: 0.95rem;
+      color: var(--dark-text);
+      background: #fdfaf4;
+      transition: var(--transition);
+    }
+    .field input:focus{
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px rgba(160, 82, 45, 0.12);
+    }
+    .submit-btn{
+      width: 100%; padding: 13px;
+      border: none; border-radius: 8px;
+      background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+      color: #fff;
+      font-family: inherit; font-size: 1.05rem;
+      cursor: pointer;
+      transition: var(--transition);
+      letter-spacing: 2px;
+    }
+    .submit-btn:hover{ transform: translateY(-1px); box-shadow: 0 6px 16px rgba(139, 69, 19, 0.3); }
+    .submit-btn:disabled{ opacity: 0.6; cursor: not-allowed; }
+    .auth-error{
+      display: none;
+      background: #fdecea; color: #c0392b;
+      padding: 10px 14px; border-radius: 8px;
+      font-size: 0.88rem; margin-bottom: 16px;
+    }
+    .auth-tip{ margin-top: 18px; font-size: 0.82rem; color: var(--light-text); text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <i class="fas fa-scroll"></i>
+        <div class="logo-text">
+          <h1>文言文智能助手</h1>
+          <p>传承经典 · 智解古文</p>
+        </div>
+      </div>
+      <nav>
+        <a href="/">首页</a>
+        <a href="/resource-library">资源库</a>
+        <a href="/pet">乌格小宠物</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button id="tab-login" class="active" type="button">登录</button>
+        <button id="tab-register" type="button">注册</button>
+      </div>
+      <div class="auth-body">
+        <div class="auth-error" id="auth-error"></div>
+
+        <!-- 登录表单 -->
+        <div id="form-login">
+          <h2>欢迎回来</h2>
+          <p class="sub">登录后继续和乌格一起学古文</p>
+          <div class="field">
+            <label>用户名</label>
+            <input id="login-username" placeholder="请输入用户名" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label>密码</label>
+            <input id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password" />
+          </div>
+          <button class="submit-btn" id="login-submit" type="button">登 录</button>
+          <p class="auth-tip">还没有账号？<a href="javascript:void(0)" id="goto-register" style="color:var(--accent-color)">去注册</a></p>
+        </div>
+
+        <!-- 注册表单 -->
+        <div id="form-register" style="display:none;">
+          <h2>创建账号</h2>
+          <p class="sub">注册后你的聊天记录和知识图谱都会为你保留</p>
+          <div class="field">
+            <label>用户名</label>
+            <input id="reg-username" placeholder="2~50 个字符" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label>昵称（可选）</label>
+            <input id="reg-nickname" placeholder="给乌格看的称呼" />
+          </div>
+          <div class="field">
+            <label>密码</label>
+            <input id="reg-password" type="password" placeholder="至少 6 位" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label>确认密码</label>
+            <input id="reg-password2" type="password" placeholder="再次输入密码" autocomplete="new-password" />
+          </div>
+          <button class="submit-btn" id="reg-submit" type="button">注 册</button>
+          <p class="auth-tip">已有账号？<a href="javascript:void(0)" id="goto-login" style="color:var(--accent-color)">去登录</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var tabLogin = document.getElementById('tab-login');
+    var tabRegister = document.getElementById('tab-register');
+    var formLogin = document.getElementById('form-login');
+    var formRegister = document.getElementById('form-register');
+    var errEl = document.getElementById('auth-error');
+
+    function showError(msg){
+      errEl.textContent = msg;
+      errEl.style.display = 'block';
+    }
+    function hideError(){
+      errEl.style.display = 'none';
+    }
+    function switchTab(which){
+      hideError();
+      if (which === 'login'){
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        formLogin.style.display = 'block';
+        formRegister.style.display = 'none';
+      } else {
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        formLogin.style.display = 'none';
+        formRegister.style.display = 'block';
+      }
+    }
+    tabLogin.addEventListener('click', function(){ switchTab('login'); });
+    tabRegister.addEventListener('click', function(){ switchTab('register'); });
+    document.getElementById('goto-register').addEventListener('click', function(){ switchTab('register'); });
+    document.getElementById('goto-login').addEventListener('click', function(){ switchTab('login'); });
+
+    async function postJSON(url, body){
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      var data = await res.json();
+      return data;
+    }
+
+    // 登录
+    document.getElementById('login-submit').addEventListener('click', async function(){
+      hideError();
+      var username = document.getElementById('login-username').value.trim();
+      var password = document.getElementById('login-password').value;
+      if (!username || !password){ showError('请输入用户名和密码'); return; }
+      var btn = this; btn.disabled = true; btn.textContent = '登录中…';
+      try {
+        var data = await postJSON('/api/auth/login', {username: username, password: password});
+        if (data.success){ window.location.href = '/pet'; }
+        else { showError(data.error || '登录失败'); }
+      } catch(e){ showError('网络错误，请稍后重试'); }
+      finally { btn.disabled = false; btn.textContent = '登 录'; }
+    });
+
+    // 回车提交
+    document.getElementById('login-password').addEventListener('keydown', function(e){
+      if (e.key === 'Enter') document.getElementById('login-submit').click();
+    });
+
+    // 注册
+    document.getElementById('reg-submit').addEventListener('click', async function(){
+      hideError();
+      var username = document.getElementById('reg-username').value.trim();
+      var nickname = document.getElementById('reg-nickname').value.trim();
+      var password = document.getElementById('reg-password').value;
+      var password2 = document.getElementById('reg-password2').value;
+      if (!username || !password){ showError('请输入用户名和密码'); return; }
+      if (password !== password2){ showError('两次输入的密码不一致'); return; }
+      var btn = this; btn.disabled = true; btn.textContent = '注册中…';
+      try {
+        var data = await postJSON('/api/auth/register', {username: username, password: password, nickname: nickname});
+        if (data.success){ window.location.href = '/pet'; }
+        else { showError(data.error || '注册失败'); }
+      } catch(e){ showError('网络错误，请稍后重试'); }
+      finally { btn.disabled = false; btn.textContent = '注 册'; }
+    });
+
+    // 若已登录直接跳转宠物页
+    fetch('/api/auth/me').then(function(r){ return r.json(); }).then(function(d){
+      if (d && d.success && d.user){ window.location.href = '/pet'; }
+    });
+
+    /* ===== 轻量粒子背景 ===== */
+    (function() {
+      var canvas = document.getElementById('particle-canvas');
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      var particles = [];
+      var mouseX = -999, mouseY = -999;
+      var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      var particleCount = isMobile ? 20 : 60;
+      function Particle() {
+        this.x = Math.random() * (canvas.width || window.innerWidth);
+        this.y = Math.random() * (canvas.height || window.innerHeight);
+        this.vx = (Math.random() - 0.5) * 0.3;
+        this.vy = (Math.random() - 0.5) * 0.3 - 0.1;
+        this.size = Math.random() * 2 + 0.5;
+        this.alpha = Math.random() * 0.3 + 0.1;
+        this.baseAlpha = this.alpha;
+        this.color = 'rgba(212, 167, 106, ';
+      }
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        if (particles.length === 0) {
+          for (var i = 0; i < particleCount; i++) particles.push(new Particle());
+        }
+      }
+      function dist(ax, ay, bx, by) { return Math.sqrt((ax-bx)*(ax-bx)+(ay-by)*(ay-by)); }
+      function animate() {
+        var w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        var mouseRadius = 120;
+        particles.forEach(function(p) {
+          var dx = p.x - mouseX, dy = p.y - mouseY;
+          var d = dist(p.x, p.y, mouseX, mouseY);
+          if (d < mouseRadius && mouseX > 0) {
+            var force = (mouseRadius - d) / mouseRadius * 0.5;
+            p.vx += (dx / d) * force;
+            p.vy += (dy / d) * force;
+          }
+          p.x += p.vx; p.y += p.vy;
+          p.vx *= 0.99; p.vy *= 0.99;
+          p.vx = Math.max(-0.5, Math.min(0.5, p.vx));
+          p.vy = Math.max(-0.5, Math.min(0.5, p.vy));
+          if (p.x < 0 || p.x > w) p.vx *= -1;
+          if (p.y < 0 || p.y > h) { p.y = 0; p.vy = Math.random() * 0.2; }
+          p.alpha = p.baseAlpha * (0.7 + 0.3 * Math.sin(Date.now() * 0.001 + p.x * 0.01));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color + p.alpha + ')';
+          ctx.fill();
+        });
+        requestAnimationFrame(animate);
+      }
+      function init() {
+        resize();
+        window.addEventListener('resize', resize);
+        document.addEventListener('mousemove', function(e){ mouseX = e.clientX; mouseY = e.clientY; });
+        document.addEventListener('mouseleave', function(){ mouseX = -999; mouseY = -999; });
+        animate();
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    })();
+  </script>
+</body>
+</html>

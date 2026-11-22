@@ -177,6 +177,31 @@
             background-color: #e6b870;
         }
 
+        .user-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+        }
+        .user-box .user-name {
+            font-size: 0.95rem;
+            opacity: 0.95;
+        }
+        .user-box .logout-btn {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: none;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+        .user-box .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
         /* 主内容区 */
         .main-content {
             display: flex;
@@ -897,8 +922,14 @@
                     <ul>
                         <li><a href="/" class="active">首页</a></li>
                         <li><a href="/resource-library">资源库</a></li>
+                        <li><a href="/pet">乌格小宠物</a></li>
                     </ul>
                 </nav>
+
+                <div class="user-box" id="user-box">
+                    <span class="user-name" id="user-name">未登录</span>
+                    <button class="logout-btn" id="logout-btn" title="退出登录"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
             </div>
         </div>
     </header>
@@ -1092,7 +1123,7 @@
                         <li><a href="/resource-library">唐诗三百首</a></li>
                         <li><a href="/resource-library">宋词精选</a></li>
                         <li><a href="/resource-library">古文观止</a></li>
-                        <li><a href="/resource-library">四书五经</a></li>
+                        <li><a href="/pet">乌格小宠物</a></li>
                     </ul>
                 </div>
 
@@ -1118,6 +1149,37 @@
     <div class="toast" id="toast"></div>
 
     <script>
+        /* ============================================
+         * 登录状态检查与用户信息（右上角）
+         * ============================================ */
+        (function() {
+            'use strict';
+            function loadCurrentUser() {
+                fetch('/api/auth/me')
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        var nameEl = document.getElementById('user-name');
+                        if (!d.success || !d.user) {
+                            // 未登录 → 跳转登录页
+                            window.location.href = '/login';
+                            return;
+                        }
+                        if (nameEl) {
+                            nameEl.textContent = d.user.nickname || d.user.username;
+                        }
+                    });
+            }
+            var logoutBtn = document.getElementById('logout-btn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', function() {
+                    fetch('/api/auth/logout', { method: 'POST' }).then(function() {
+                        window.location.href = '/login';
+                    });
+                });
+            }
+            loadCurrentUser();
+        })();
+
         /* ============================================
          * 水墨风格粒子背景特效 ParticleBackground
          * 古风书卷气息，粒子缓慢飘动、消散、重现

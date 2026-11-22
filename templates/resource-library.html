@@ -106,6 +106,17 @@
     }
     nav a:hover::after, nav a.active::after{ width:100%; }
 
+    .user-box{
+      display:flex; align-items:center; gap:10px; color:#fff;
+    }
+    .user-box .user-name{ font-size:0.95rem; opacity:0.95; }
+    .user-box .logout-btn{
+      background: rgba(255,255,255,0.15); color:#fff; border:none;
+      width:34px; height:34px; border-radius:50%;
+      cursor:pointer; font-size:0.95rem; transition: var(--transition);
+    }
+    .user-box .logout-btn:hover{ background: rgba(255,255,255,0.3); }
+
     /* 页面主体 */
     .page{
       margin: 28px auto 40px;
@@ -439,8 +450,13 @@
           <ul>
             <li><a href="/">首页</a></li>
             <li><a href="/resource-library" class="active">资源库</a></li>
+            <li><a href="/pet">乌格小宠物</a></li>
           </ul>
         </nav>
+        <div class="user-box" id="user-box">
+          <span class="user-name" id="user-name">未登录</span>
+          <button class="logout-btn" id="logout-btn" title="退出登录"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
       </div>
     </div>
   </header>
@@ -528,6 +544,34 @@
   </div>
 
   <script>
+    /* ===== 登录状态检查与用户信息（右上角） ===== */
+    (function () {
+      'use strict';
+      function loadCurrentUser() {
+        fetch('/api/auth/me')
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var nameEl = document.getElementById('user-name');
+            if (!d.success || !d.user) {
+              window.location.href = '/login';
+              return;
+            }
+            if (nameEl) {
+              nameEl.textContent = d.user.nickname || d.user.username;
+            }
+          });
+      }
+      var logoutBtn = document.getElementById('logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', function () {
+          fetch('/api/auth/logout', { method: 'POST' }).then(function () {
+            window.location.href = '/login';
+          });
+        });
+      }
+      loadCurrentUser();
+    })();
+
     /* ===== 轻量粒子背景：与首页同风格 ===== */
     (function () {
       'use strict';
