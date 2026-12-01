@@ -1377,7 +1377,14 @@
                     body: JSON.stringify({ word: word, meaning: meaning || word, context: context || '' })
                 }).then(function(r) { return r.json(); })
                   .then(function(d) {
-                      if (d.success) showToast('已收藏到生词本！');
+                      if (d.success) {
+                          showToast('已收藏到生词本！');
+                      } else {
+                          showToast('收藏失败：' + (d.error || '未知错误'));
+                      }
+                  })
+                  .catch(function() {
+                      showToast('收藏失败，请检查网络');
                   });
             }
 

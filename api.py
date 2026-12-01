@@ -735,7 +735,9 @@ def favorites_add_word(user):
     # 唯一性基于「虚词 + 所在小句」，同字不同义可分别收藏
     import hashlib as _hl
     unique_key = word + (('|' + context) if context else '')
-    item_id = int(_hl.md5(unique_key.encode('utf-8')).hexdigest()[:8], 16)
+    # 取 md5 前 7 位十六进制，最大值 0x0FFFFFFF（约 2.68 亿），
+    # 确保落在 PostgreSQL INT（上限 2^31-1）范围内，避免 integer out of range 溢出
+    item_id = int(_hl.md5(unique_key.encode('utf-8')).hexdigest()[:7], 16)
     # note 存「虚词名 | 解析 | 小句」的完整信息
     parts = [word]
     if meaning and meaning != word:
