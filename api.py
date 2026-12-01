@@ -28,6 +28,9 @@ from resource_library_db import (
     list_categories as library_list_categories,
     list_facets as library_list_facets,
     list_items as library_list_items,
+    create_item as library_create_item,
+    update_item as library_update_item,
+    delete_item as library_delete_item,
     # 用户账号
     create_user,
     get_user_by_username,
@@ -621,6 +624,58 @@ def admin_delete_user(user, target_id):
 
 
 # =========================
+# 管理员：资源库条目增删改查
+# =========================
+@app.route('/api/admin/items', methods=['GET'])
+@admin_required
+def admin_list_items(user):
+    """列出资源库条目（可按分类筛选，支持搜索）。"""
+    category_slug = request.args.get('category_slug') or None
+    q = request.args.get('q') or None
+    limit = request.args.get('limit', 200)
+    items = library_list_items(None, category_slug=category_slug, q=q, limit=limit)
+    return jsonify({'success': True, 'data': items})
+
+
+@app.route('/api/admin/items', methods=['POST'])
+@admin_required
+def admin_create_item(user):
+    """新增一条资源库条目。body 为条目字段。"""
+    data = request.get_json(silent=True) or {}
+    if not (data.get('title') or '').strip():
+        return jsonify({'success': False, 'error': '标题不能为空'}), 400
+    if not (data.get('category_slug') or '').strip():
+        return jsonify({'success': False, 'error': '分类不能为空'}), 400
+    new_id = library_create_item(data)
+    if new_id is None:
+        return jsonify({'success': False, 'error': '创建失败'}), 500
+    return jsonify({'success': True, 'id': new_id})
+
+
+@app.route('/api/admin/items/<int:item_id>', methods=['PUT'])
+@admin_required
+def admin_update_item(user, item_id):
+    """更新一条资源库条目。"""
+    data = request.get_json(silent=True) or {}
+    if not (data.get('title') or '').strip():
+        return jsonify({'success': False, 'error': '标题不能为空'}), 400
+    ok = library_update_item(item_id, data)
+    if not ok:
+        return jsonify({'success': False, 'error': '条目不存在'}), 404
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/items/<int:item_id>', methods=['DELETE'])
+@admin_required
+def admin_delete_item(user, item_id):
+    """删除一条资源库条目。"""
+    ok = library_delete_item(item_id)
+    if not ok:
+        return jsonify({'success': False, 'error': '条目不存在'}), 404
+    return jsonify({'success': True})
+
+
+# =========================
 # 收藏 API（资源库条目 + 生词本）
 # =========================
 @app.route('/api/favorites', methods=['GET'])
@@ -670,16 +725,25 @@ def favorites_status(user, item_type):
 @app.route('/api/favorites/word', methods=['POST'])
 @login_required
 def favorites_add_word(user):
-    """收藏生词（专用接口）。body: {word, meaning}"""
+    """收藏生词/虚词（专用接口）。body: {word, meaning, context}"""
     data = request.get_json(silent=True) or {}
     word = (data.get('word') or '').strip()
     meaning = (data.get('meaning') or '').strip()
+    context = (data.get('context') or '').strip()
     if not word:
         return jsonify({'success': False, 'error': '缺少生词内容'}), 400
-    # 生词本用 note 存释义，item_id 用 word 的 hash 保证唯一性
+    # 唯一性基于「虚词 + 所在小句」，同字不同义可分别收藏
     import hashlib as _hl
-    item_id = int(_hl.md5(word.encode('utf-8')).hexdigest()[:8], 16)
-    add_favorite(user['id'], 'word', item_id, meaning or word)
+    unique_key = word + (('|' + context) if context else '')
+    item_id = int(_hl.md5(unique_key.encode('utf-8')).hexdigest()[:8], 16)
+    # note 存「虚词名 | 解析 | 小句」的完整信息
+    parts = [word]
+    if meaning and meaning != word:
+        parts.append(meaning)
+    if context:
+        parts.append('【出处】' + context)
+    note = '\n'.join(parts)
+    add_favorite(user['id'], 'word', item_id, note)
     return jsonify({'success': True, 'favorited': True})
 
 

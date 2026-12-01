@@ -158,6 +158,87 @@
     .empty-tip{ padding: 40px; text-align: center; color: var(--light-text); }
 
     .loading{ text-align: center; padding: 40px; color: var(--light-text); }
+
+    /* 标签切换 */
+    .tab-bar{
+      display: flex; gap: 8px; margin-bottom: 20px;
+    }
+    .tab-btn{
+      padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border-color);
+      background: #fff; color: var(--light-text); cursor: pointer;
+      font-family: 'Noto Serif SC', serif; font-size: 0.95rem;
+      transition: var(--transition);
+    }
+    .tab-btn:hover{ border-color: var(--secondary-color); }
+    .tab-btn.active{
+      background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+      color: #fff; border-color: transparent;
+    }
+
+    /* 资源管理工具条 */
+    .items-toolbar{ display: flex; gap: 8px; align-items: center; }
+    .items-toolbar select, .items-toolbar input{
+      font-family: 'Noto Serif SC', serif; font-size: 0.85rem;
+    }
+    .btn-add-item{
+      background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+      color: #fff; border: none; border-radius: 6px;
+      padding: 7px 14px; cursor: pointer; font-size: 0.85rem;
+      font-family: 'Noto Serif SC', serif; white-space: nowrap;
+      transition: var(--transition);
+    }
+    .btn-add-item:hover{ opacity: 0.9; }
+    .btn-edit{
+      background: #eef4ff; color: #3b6fb5; border: 1px solid #c7d8f0;
+    }
+    .btn-edit:hover{ background: #dde9fb; }
+
+    /* 弹窗 */
+    .modal{
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal.show{ display: flex; }
+    .modal-card{
+      background: #fff; border-radius: 12px; width: 640px; max-width: 92vw;
+      max-height: 88vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+    }
+    .modal-header{
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid var(--border-color);
+      background: var(--paper-bg-2);
+    }
+    .modal-header h3{ font-family: 'Ma Shan Zheng', cursive; color: var(--primary-dark); font-weight: normal; }
+    .modal-close{
+      background: none; border: none; font-size: 1.2rem; color: var(--light-text);
+      cursor: pointer;
+    }
+    .modal-close:hover{ color: #c0392b; }
+    .modal-body{ padding: 20px; }
+    .form-row{ margin-bottom: 14px; }
+    .form-row label{
+      display: block; font-size: 0.85rem; color: var(--primary-dark);
+      margin-bottom: 6px; font-weight: 600;
+    }
+    .form-row input, .form-row select, .form-row textarea{
+      width: 100%; padding: 8px 12px; border: 1px solid var(--border-color);
+      border-radius: 6px; font-family: 'Noto Serif SC', serif; font-size: 0.9rem;
+    }
+    .form-row textarea{ resize: vertical; min-height: 80px; }
+    .form-grid{ display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .form-actions{ display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .btn-save{
+      background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+      color: #fff; border: none; border-radius: 6px; padding: 9px 22px;
+      cursor: pointer; font-size: 0.9rem; font-family: 'Noto Serif SC', serif;
+    }
+    .btn-cancel{
+      background: #fafafa; color: var(--light-text); border: 1px solid var(--border-color);
+      border-radius: 6px; padding: 9px 22px; cursor: pointer;
+      font-size: 0.9rem; font-family: 'Noto Serif SC', serif;
+    }
+
     .toast{
       position: fixed; top: 20px; right: 20px;
       background: #3e2723; color: #fff;
@@ -204,13 +285,19 @@
       </div>
     </div>
 
+    <!-- 标签切换 -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-users" onclick="switchTab('users')"><i class="fas fa-users"></i> 用户管理</button>
+      <button class="tab-btn" id="tab-items" onclick="switchTab('items')"><i class="fas fa-book"></i> 资源管理</button>
+    </div>
+
     <!-- 统计看板 -->
     <div class="stats-grid" id="stats-grid">
       <div class="loading">加载中…</div>
     </div>
 
     <!-- 用户管理 -->
-    <div class="panel">
+    <div class="panel" id="panel-users">
       <div class="panel-header">
         <h2><i class="fas fa-users"></i> 用户管理</h2>
         <span style="font-size:0.85rem;color:var(--light-text);" id="user-total"></span>
@@ -218,6 +305,34 @@
       <div id="users-table-wrap">
         <div class="loading">加载中…</div>
       </div>
+    </div>
+
+    <!-- 资源管理 -->
+    <div class="panel" id="panel-items" style="display:none;">
+      <div class="panel-header">
+        <h2><i class="fas fa-book"></i> 资源库条目管理</h2>
+        <div class="items-toolbar">
+          <select id="items-category-filter" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border-color);">
+            <option value="">全部分类</option>
+          </select>
+          <input id="items-search" type="text" placeholder="搜索标题/作者" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border-color);width:160px;" />
+          <button class="btn-add-item" onclick="openItemForm()"><i class="fas fa-plus"></i> 新增条目</button>
+        </div>
+      </div>
+      <div id="items-table-wrap">
+        <div class="loading">加载中…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 资源条目编辑弹窗 -->
+  <div class="modal" id="item-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="item-modal-title">新增条目</h3>
+        <button class="modal-close" onclick="closeItemForm()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body" id="item-modal-body"></div>
     </div>
   </div>
 
@@ -364,11 +479,192 @@
         });
     };
 
+    // ===== 资源管理 =====
+    var CATEGORIES = [];
+    var editingItemId = null;
+
+    function switchTab(name) {
+      document.getElementById('tab-users').classList.toggle('active', name === 'users');
+      document.getElementById('tab-items').classList.toggle('active', name === 'items');
+      document.getElementById('panel-users').style.display = name === 'users' ? '' : 'none';
+      document.getElementById('panel-items').style.display = name === 'items' ? '' : 'none';
+      if (name === 'items') loadItems();
+    }
+    window.switchTab = switchTab;
+
+    function loadCategories() {
+      return fetch('/api/library/categories').then(r => r.json()).then(d => {
+        CATEGORIES = (d.success && d.data) || [];
+        var sel = document.getElementById('items-category-filter');
+        var html = '<option value="">全部分类</option>';
+        CATEGORIES.forEach(function(c) {
+          html += '<option value="' + c.slug + '">' + c.name + '</option>';
+        });
+        sel.innerHTML = html;
+      });
+    }
+
+    function renderItems(items) {
+      var wrap = document.getElementById('items-table-wrap');
+      if (!items.length) {
+        wrap.innerHTML = '<div class="empty-tip">暂无条目</div>';
+        return;
+      }
+      var html = '<table><thead><tr>' +
+        '<th>ID</th><th>标题</th><th>作者</th><th>朝代</th><th>分类</th><th>操作</th>' +
+        '</tr></thead><tbody>';
+      items.forEach(function(it) {
+        var catName = it.category_slug || '-';
+        CATEGORIES.forEach(function(c) { if (c.slug === it.category_slug) catName = c.name; });
+        html += '<tr>' +
+          '<td>' + it.id + '</td>' +
+          '<td>' + it.title + '</td>' +
+          '<td>' + (it.author || '-') + '</td>' +
+          '<td>' + (it.dynasty || '-') + '</td>' +
+          '<td>' + catName + '</td>' +
+          '<td>' +
+            '<button class="action-btn btn-edit" onclick="openItemForm(' + it.id + ')">编辑</button>' +
+            '<button class="action-btn btn-remove" onclick="removeItem(' + it.id + ', \'' + (it.title || '').replace(/'/g, '') + '\')">删除</button>' +
+          '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+    }
+
+    function loadItems() {
+      var category = document.getElementById('items-category-filter').value;
+      var q = document.getElementById('items-search').value.trim();
+      var url = '/api/admin/items?limit=500';
+      if (category) url += '&category_slug=' + encodeURIComponent(category);
+      if (q) url += '&q=' + encodeURIComponent(q);
+      fetch(url).then(r => r.json()).then(d => {
+        if (!d.success) { showToast(d.error || '加载失败', true); return; }
+        renderItems(d.data);
+      });
+    }
+
+    function buildItemForm(item) {
+      item = item || {};
+      var catOptions = '<option value="">请选择分类</option>';
+      CATEGORIES.forEach(function(c) {
+        var sel = item.category_slug === c.slug ? ' selected' : '';
+        catOptions += '<option value="' + c.slug + '"' + sel + '>' + c.name + '</option>';
+      });
+      return '<div class="form-row">' +
+        '<label>分类 *</label><select id="f-category">' + catOptions + '</select>' +
+        '</div>' +
+        '<div class="form-grid">' +
+        '<div class="form-row"><label>标题 *</label><input id="f-title" value="' + (item.title || '') + '" /></div>' +
+        '<div class="form-row"><label>作者</label><input id="f-author" value="' + (item.author || '') + '" /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+        '<div class="form-row"><label>朝代</label><input id="f-dynasty" value="' + (item.dynasty || '') + '" /></div>' +
+        '<div class="form-row"><label>类型</label><input id="f-item-type" value="' + (item.item_type || '') + '" placeholder="如：诗/词/文" /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+        '<div class="form-row"><label>子类型</label><input id="f-sub-type" value="' + (item.sub_type || '') + '" /></div>' +
+        '<div class="form-row"><label>排序号</label><input id="f-sort" type="number" value="' + (item.sort_order || 0) + '" /></div>' +
+        '</div>' +
+        '<div class="form-row"><label>名句/亮点</label><input id="f-highlight" value="' + (item.highlight || '') + '" /></div>' +
+        '<div class="form-row"><label>摘录</label><textarea id="f-excerpt">' + (item.excerpt || '') + '</textarea></div>' +
+        '<div class="form-row"><label>全文</label><textarea id="f-full" style="min-height:140px;">' + (item.full_text || '') + '</textarea></div>' +
+        '<div class="form-row"><label>出处</label><input id="f-source" value="' + (item.source || '') + '" /></div>' +
+        '<div class="form-actions">' +
+        '<button class="btn-cancel" onclick="closeItemForm()">取消</button>' +
+        '<button class="btn-save" onclick="saveItem()">保存</button>' +
+        '</div>';
+    }
+
+    function openItemForm(itemId) {
+      editingItemId = itemId || null;
+      document.getElementById('item-modal-title').textContent = itemId ? '编辑条目 #' + itemId : '新增条目';
+      if (itemId) {
+        fetch('/api/library/item/' + itemId).then(r => r.json()).then(d => {
+          document.getElementById('item-modal-body').innerHTML = buildItemForm(d.data || d);
+          document.getElementById('item-modal').classList.add('show');
+        });
+      } else {
+        document.getElementById('item-modal-body').innerHTML = buildItemForm(null);
+        document.getElementById('item-modal').classList.add('show');
+      }
+    }
+    window.openItemForm = openItemForm;
+
+    function closeItemForm() {
+      document.getElementById('item-modal').classList.remove('show');
+    }
+    window.closeItemForm = closeItemForm;
+
+    function saveItem() {
+      var payload = {
+        category_slug: document.getElementById('f-category').value,
+        title: document.getElementById('f-title').value.trim(),
+        author: document.getElementById('f-author').value.trim(),
+        dynasty: document.getElementById('f-dynasty').value.trim(),
+        item_type: document.getElementById('f-item-type').value.trim(),
+        sub_type: document.getElementById('f-sub-type').value.trim(),
+        sort_order: parseInt(document.getElementById('f-sort').value || '0', 10),
+        highlight: document.getElementById('f-highlight').value.trim(),
+        excerpt: document.getElementById('f-excerpt').value.trim(),
+        full_text: document.getElementById('f-full').value.trim(),
+        source: document.getElementById('f-source').value.trim()
+      };
+      if (!payload.title || !payload.category_slug) {
+        showToast('标题和分类不能为空', true); return;
+      }
+      var url = editingItemId ? '/api/admin/items/' + editingItemId : '/api/admin/items';
+      var method = editingItemId ? 'PUT' : 'POST';
+      fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(r => r.json()).then(d => {
+        if (d.success) {
+          showToast(editingItemId ? '已更新' : '已新增');
+          closeItemForm();
+          loadItems();
+          loadStats();
+        } else {
+          showToast(d.error || '保存失败', true);
+        }
+      });
+    }
+    window.saveItem = saveItem;
+
+    function removeItem(itemId, title) {
+      if (!confirm('确定删除条目「' + title + '」（ID ' + itemId + '）吗？此操作不可恢复！')) return;
+      fetch('/api/admin/items/' + itemId, { method: 'DELETE' })
+        .then(r => r.json()).then(d => {
+          if (d.success) {
+            showToast('已删除条目「' + title + '」');
+            loadItems();
+            loadStats();
+          } else {
+            showToast(d.error || '删除失败', true);
+          }
+        });
+    }
+    window.removeItem = removeItem;
+
+    // 筛选/搜索事件
+    document.getElementById('items-category-filter').addEventListener('change', loadItems);
+    document.getElementById('items-search').addEventListener('input', debounce(loadItems, 400));
+
+    function debounce(fn, wait) {
+      var t = null;
+      return function() {
+        clearTimeout(t);
+        t = setTimeout(fn, wait);
+      };
+    }
+
     // 初始化
     loadMe().then(function(user){
       if (!user) return;
       loadStats();
       loadUsers();
+      loadCategories();
     });
   </script>
 

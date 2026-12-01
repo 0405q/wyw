@@ -309,9 +309,13 @@ def list_items(
     conn = _connect()
     try:
         cur = _cursor(conn)
-        params: List[Any] = [category_slug]
-        where = ["i.category_slug = %s"]
+        params: List[Any] = []
+        where = []
         join = ""
+
+        if category_slug:
+            where.append("i.category_slug = %s")
+            params.append(category_slug)
 
         if tag_type and tag_name:
             field_map = {
@@ -339,13 +343,14 @@ def list_items(
 
         limit_int = int(limit)
 
+        where_clause = (' WHERE ' + ' AND '.join(where)) if where else ''
         sql = f"""
             SELECT
                 i.id, i.category_slug, i.title, i.author, i.dynasty, i.item_type,
                 i.sub_type, i.sub_group, i.highlight, i.excerpt, i.source, i.sort_order
             FROM library_items i
             {join}
-            WHERE {' AND '.join(where)}
+            {where_clause}
             ORDER BY i.sort_order ASC, i.id ASC
             LIMIT {limit_int}
         """
@@ -371,6 +376,89 @@ def get_item(db_path: str, item_id: int) -> Optional[Dict[str, Any]]:
         )
         row = cur.fetchone()
         return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_item(item: Dict[str, Any]) -> Optional[int]:
+    """新增一条资源库条目。成功返回新 id；失败返回 None。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            """
+            INSERT INTO library_items (
+                category_slug, title, author, dynasty, item_type, sub_type, sub_group,
+                highlight, excerpt, full_text, source, sort_order
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                item.get("category_slug", ""),
+                item.get("title", ""),
+                item.get("author", ""),
+                item.get("dynasty", ""),
+                item.get("item_type", ""),
+                item.get("sub_type", ""),
+                item.get("sub_group", ""),
+                item.get("highlight", ""),
+                item.get("excerpt", ""),
+                item.get("full_text", ""),
+                item.get("source", ""),
+                int(item.get("sort_order", 0) or 0),
+            ),
+        )
+        new_id = cur.fetchone()
+        conn.commit()
+        return int(new_id["id"]) if new_id else None
+    finally:
+        conn.close()
+
+
+def update_item(item_id: int, item: Dict[str, Any]) -> bool:
+    """更新一条资源库条目。返回是否成功。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            """
+            UPDATE library_items SET
+                category_slug = %s, title = %s, author = %s, dynasty = %s,
+                item_type = %s, sub_type = %s, sub_group = %s,
+                highlight = %s, excerpt = %s, full_text = %s, source = %s, sort_order = %s
+            WHERE id = %s
+            """,
+            (
+                item.get("category_slug", ""),
+                item.get("title", ""),
+                item.get("author", ""),
+                item.get("dynasty", ""),
+                item.get("item_type", ""),
+                item.get("sub_type", ""),
+                item.get("sub_group", ""),
+                item.get("highlight", ""),
+                item.get("excerpt", ""),
+                item.get("full_text", ""),
+                item.get("source", ""),
+                int(item.get("sort_order", 0) or 0),
+                item_id,
+            ),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_item(item_id: int) -> bool:
+    """删除一条资源库条目（级联删除其标签关联）。返回是否成功。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute("DELETE FROM library_items WHERE id = %s", (item_id,))
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()
 

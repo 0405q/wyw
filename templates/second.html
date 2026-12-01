@@ -852,6 +852,35 @@
             margin-right: 8px;
             font-size: 0.95em;
         }
+        .analysis-list-item {
+            position: relative;
+            padding-right: 76px;
+        }
+        .funcword-fav-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            padding: 3px 8px;
+            font-size: 0.78rem;
+            background: rgba(196, 92, 62, 0.1);
+            color: var(--accent-color, #c45c3e);
+            border: 1px solid rgba(196, 92, 62, 0.4);
+            border-radius: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .funcword-fav-btn:hover {
+            background: var(--accent-color, #c45c3e);
+            color: #fff;
+            border-color: var(--accent-color, #c45c3e);
+        }
+        .funcword-fav-btn.faved {
+            background: #e8b93e;
+            border-color: #e8b93e;
+            color: #fff;
+        }
 
         /* 5. 加载动画升级 */
         .loading-spinner {
@@ -1312,15 +1341,17 @@
                     .then(function(d) {
                         var items = (d.success && d.data) || [];
                         if (items.length === 0) {
-                            bodyEl.innerHTML = '<div class="wordbook-empty"><i class="fas fa-book-open" style="font-size:2rem;color:rgba(139,69,19,0.4);"></i><p style="margin-top:8px;">生词本还是空的，去翻译时点「收藏」吧</p></div>';
+                            bodyEl.innerHTML = '<div class="wordbook-empty"><i class="fas fa-book-open" style="font-size:2rem;color:rgba(139,69,19,0.4);"></i><p style="margin-top:8px;">生词本还是空的，去虚词分析时点「收藏」吧</p></div>';
                             return;
                         }
                         var html = '';
                         items.forEach(function(it) {
                             var word = it.note || ('词条 #' + it.item_id);
+                            // note 可能含换行（虚词名 / 解析 / 出处），转为 <br>
+                            var wordHtml = escapeHtmlSafe(word).replace(/\n/g, '<br>');
                             html += '<div class="wordbook-item">' +
                                 '<div class="wb-content">' +
-                                '<div class="wb-word">' + escapeHtmlSafe(word) + '</div>' +
+                                '<div class="wb-word">' + wordHtml + '</div>' +
                                 '</div>' +
                                 '<button class="wb-del" data-id="' + it.item_id + '"><i class="fas fa-trash-alt"></i> 删除</button>' +
                             '</div>';
@@ -1339,11 +1370,11 @@
                         bodyEl.innerHTML = '<div class="wordbook-empty">加载失败</div>';
                     });
             }
-            function addWord(word, meaning) {
+            function addWord(word, meaning, context) {
                 fetch('/api/favorites/word', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ word: word, meaning: meaning || word })
+                    body: JSON.stringify({ word: word, meaning: meaning || word, context: context || '' })
                 }).then(function(r) { return r.json(); })
                   .then(function(d) {
                       if (d.success) showToast('已收藏到生词本！');
@@ -1367,14 +1398,15 @@
                 if (e.key === 'Escape' && modal && modal.classList.contains('show')) closeWordbook();
             });
 
-            // 委托：处理逐句对照里的「收藏」按钮
+            // 委托：处理「收藏」按钮（逐句对照的句子 + 虚词分析里的虚词）
             document.addEventListener('click', function(e) {
-                var btn = e.target && e.target.closest ? e.target.closest('.sentence-fav-btn') : null;
+                var btn = e.target && e.target.closest ? e.target.closest('.sentence-fav-btn, .funcword-fav-btn') : null;
                 if (!btn) return;
                 var word = btn.getAttribute('data-word') || '';
                 var meaning = btn.getAttribute('data-meaning') || '';
+                var context = btn.getAttribute('data-context') || '';
                 if (!word) return;
-                addWord(word, meaning);
+                addWord(word, meaning, context);
                 btn.classList.add('faved');
                 btn.innerHTML = '<i class="fas fa-star"></i> 已收藏';
             });
@@ -1668,16 +1700,13 @@
 
                         let pairsHTML = '';
                         if (sentences.length > 1) {
-                            // 多句：逐句展示，每句可收藏到生词本
+                            // 多句：逐句展示原文与译文
                             sentences.forEach(function(s, idx) {
                                 if (!s) return;
                                 pairsHTML += `
                                     <div class="sentence-pair">
                                         <div class="sentence-original">${escapeHtmlSafe(s)}</div>
-                                        <div class="sentence-trans">（整段译文见下，本句可收藏到生词本）</div>
-                                        <button class="sentence-fav-btn" data-word="${escapeHtmlAttr(s)}" data-meaning="${escapeHtmlAttr(fullTrans)}">
-                                            <i class="far fa-star"></i> 收藏
-                                        </button>
+                                        <div class="sentence-trans">（整段译文见下）</div>
                                     </div>
                                 `;
                             });
@@ -1689,7 +1718,7 @@
                                 <p><strong>原文：</strong>${escapeHtmlSafe(text)}</p>
                                 <p><strong>翻译：</strong>${escapeHtmlSafe(fullTrans)}</p>
                                 ${pairsHTML ? `<div class="analysis-section" style="margin-top:12px;">
-                                    <h4 style="font-size:1rem;"><i class="fas fa-list-ol" style="margin-right:8px;"></i>逐句对照（点击「收藏」加入生词本）</h4>
+                                    <h4 style="font-size:1rem;"><i class="fas fa-list-ol" style="margin-right:8px;"></i>逐句对照</h4>
                                     <div style="border:1px solid rgba(215,204,200,0.8); border-radius:10px; margin-top:8px;">${pairsHTML}</div>
                                 </div>` : ''}
                             </div>
@@ -1920,8 +1949,8 @@
                     let outputHTML = '';
 
                     if (result.function_words) {
-                        // 解析虚词分析文本，格式化显示
-                        const functionWordsHtml = formatFunctionWords(result.function_words);
+                        // 解析虚词分析文本，格式化显示（带上原文作小句上下文）
+                        const functionWordsHtml = formatFunctionWords(result.function_words, text);
                         outputHTML = `
                             <div class="analysis-section">
                                 <h4><i class="fas fa-search-plus" style="margin-right: 8px;"></i>虚词分析</h4>
@@ -2043,8 +2072,8 @@
             }
         }
 
-        // 格式化虚词分析内容
-        function formatFunctionWords(functionWordsText) {
+        // 格式化虚词分析内容（每个虚词项带收藏按钮，含所在小句上下文）
+        function formatFunctionWords(functionWordsText, contextText) {
             if (!functionWordsText) return '<p>无虚词分析内容</p>';
 
             // 将文本按换行分割
@@ -2063,7 +2092,16 @@
                     const match = line.match(/^\d+\.\s*\[([^\]]+)\]/);
                     if (match) {
                         const word = match[1];
-                        html += `<li><span class="analysis-term">${word}：</span>${line.replace(/^\d+\.\s*/, '')}</li>`;
+                        // 去掉编号，得到 "[虚词]：词性为...功能是...可译为..."
+                        const rest = line.replace(/^\d+\.\s*/, '');
+                        // 去掉虚词名本身（[word]：），保留后面的解析内容
+                        const detail = rest.replace(new RegExp('^\\[' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]\\s*[：:]\\s*'), '');
+                        html += '<li class="analysis-list-item">' +
+                            '<span class="analysis-term">' + escapeHtmlSafe(word) + '：</span>' + escapeHtmlSafe(detail) +
+                            '<button class="funcword-fav-btn" data-word="' + escapeHtmlSafe(word) + '" data-meaning="' + escapeHtmlSafe(rest) + '" data-context="' + escapeHtmlSafe(contextText || '') + '" title="收藏到生词本">' +
+                            '<i class="fas fa-star"></i> 收藏' +
+                            '</button>' +
+                            '</li>';
                     } else {
                         html += `<li>${line}</li>`;
                     }
