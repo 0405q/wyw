@@ -106,6 +106,7 @@ def create_tables(conn) -> None:
                 username VARCHAR(50) NOT NULL UNIQUE,
                 password_hash VARCHAR(200) NOT NULL,
                 nickname VARCHAR(50) NOT NULL DEFAULT '',
+                is_admin BOOLEAN NOT NULL DEFAULT FALSE,
                 created_at TIMESTAMP NOT NULL DEFAULT NOW()
             )
             """
@@ -166,10 +167,28 @@ def create_tables(conn) -> None:
             )
             """
         )
+        # ===== 收藏（资源库条目 + 生词本） =====
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_favorites (
+                id SERIAL PRIMARY KEY,
+                user_id INT NOT NULL,
+                item_type VARCHAR(20) NOT NULL DEFAULT 'poem',
+                item_id INT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                CONSTRAINT fk_fav_user FOREIGN KEY (user_id)
+                    REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT uq_fav UNIQUE (user_id, item_type, item_id)
+            )
+            """
+        )
+
         # 兼容旧库缺列的情况（幂等补列）
         _ensure_column(cur, "chat_sessions", "user_id", "INT NULL")
         _ensure_column(cur, "graph_entities", "user_id", "INT NULL")
         _ensure_column(cur, "graph_relations", "user_id", "INT NULL")
+        _ensure_column(cur, "users", "is_admin", "BOOLEAN NOT NULL DEFAULT FALSE")
     conn.commit()
 
 
@@ -360,7 +379,7 @@ def get_item(db_path: str, item_id: int) -> Optional[Dict[str, Any]]:
 # 用户账号（登录/注册）
 # =========================
 
-def create_user(username: str, password_hash: str, nickname: str = "") -> Optional[int]:
+def create_user(username: str, password_hash: str, nickname: str = "", is_admin: bool = False) -> Optional[int]:
     """创建用户，成功返回用户 id；用户名已存在返回 None。"""
     conn = _connect()
     try:
@@ -369,8 +388,8 @@ def create_user(username: str, password_hash: str, nickname: str = "") -> Option
             if cur.fetchone():
                 return None
             cur.execute(
-                "INSERT INTO users (username, password_hash, nickname) VALUES (%s, %s, %s) RETURNING id",
-                (username, password_hash, nickname),
+                "INSERT INTO users (username, password_hash, nickname, is_admin) VALUES (%s, %s, %s, %s) RETURNING id",
+                (username, password_hash, nickname, is_admin),
             )
             user_id = int(cur.fetchone()["id"])
         conn.commit()
@@ -384,7 +403,7 @@ def get_user_by_username(username: str) -> Optional[Dict[str, Any]]:
     try:
         cur = _cursor(conn)
         cur.execute(
-            "SELECT id, username, password_hash, nickname, created_at FROM users WHERE username = %s",
+            "SELECT id, username, password_hash, nickname, is_admin, created_at FROM users WHERE username = %s",
             (username,),
         )
         row = cur.fetchone()
@@ -398,11 +417,106 @@ def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
     try:
         cur = _cursor(conn)
         cur.execute(
-            "SELECT id, username, nickname, created_at FROM users WHERE id = %s",
+            "SELECT id, username, nickname, is_admin, created_at FROM users WHERE id = %s",
             (user_id,),
         )
         row = cur.fetchone()
         return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+# =========================
+# 管理员功能
+# =========================
+
+def list_all_users() -> List[Dict[str, Any]]:
+    """列出所有用户（管理员用），附带每个用户的会话数、消息数、图谱实体数。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            """
+            SELECT u.id, u.username, u.nickname, u.is_admin, u.created_at,
+                   (SELECT COUNT(1) FROM chat_sessions s WHERE s.user_id = u.id) AS session_count,
+                   (SELECT COUNT(1) FROM chat_messages m
+                      JOIN chat_sessions s ON s.id = m.session_id
+                      WHERE s.user_id = u.id) AS message_count,
+                   (SELECT COUNT(1) FROM graph_entities e WHERE e.user_id = u.id) AS entity_count
+            FROM users u
+            ORDER BY u.id ASC
+            """
+        )
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def set_user_admin(user_id: int, is_admin: bool) -> bool:
+    """设置/取消用户的管理员身份。返回是否成功。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute("UPDATE users SET is_admin = %s WHERE id = %s", (is_admin, user_id))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_user(user_id: int) -> bool:
+    """删除用户（连同其会话、消息、图谱实体与关系）。返回是否成功。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute("SELECT 1 FROM users WHERE id = %s", (user_id,))
+        if cur.fetchone() is None:
+            return False
+        # 手动清理关联数据（外键无级联，避免约束报错）
+        cur.execute(
+            "DELETE FROM graph_relations WHERE user_id = %s OR "
+            "source_id IN (SELECT id FROM graph_entities WHERE user_id = %s) OR "
+            "target_id IN (SELECT id FROM graph_entities WHERE user_id = %s)",
+            (user_id, user_id, user_id),
+        )
+        cur.execute("DELETE FROM graph_entities WHERE user_id = %s", (user_id,))
+        cur.execute(
+            "DELETE FROM chat_messages WHERE session_id IN (SELECT id FROM chat_sessions WHERE user_id = %s)",
+            (user_id,),
+        )
+        cur.execute("DELETE FROM chat_sessions WHERE user_id = %s", (user_id,))
+        cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def get_platform_stats() -> Dict[str, Any]:
+    """全局统计（管理员首页看板）。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute("SELECT COUNT(1) AS c FROM users")
+        user_count = cur.fetchone()["c"]
+        cur.execute("SELECT COUNT(1) AS c FROM library_items")
+        item_count = cur.fetchone()["c"]
+        cur.execute("SELECT COUNT(1) AS c FROM chat_sessions")
+        session_count = cur.fetchone()["c"]
+        cur.execute("SELECT COUNT(1) AS c FROM chat_messages")
+        message_count = cur.fetchone()["c"]
+        cur.execute("SELECT COUNT(1) AS c FROM graph_entities")
+        entity_count = cur.fetchone()["c"]
+        cur.execute("SELECT COUNT(1) AS c FROM graph_relations")
+        relation_count = cur.fetchone()["c"]
+        return {
+            "user_count": user_count,
+            "item_count": item_count,
+            "session_count": session_count,
+            "message_count": message_count,
+            "entity_count": entity_count,
+            "relation_count": relation_count,
+        }
     finally:
         conn.close()
 
@@ -776,5 +890,133 @@ def clear_graph(user_id: Optional[int] = None) -> int:
             cur.execute("DELETE FROM graph_entities")
         conn.commit()
         return deleted_relations
+    finally:
+        conn.close()
+
+
+# =========================
+# 收藏功能（资源库条目 + 生词本）
+# =========================
+
+def add_favorite(user_id: int, item_type: str, item_id: int, note: str = "") -> bool:
+    """收藏一个条目（诗词/古文/生词）。已收藏则幂等返回 True。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            "SELECT 1 FROM user_favorites WHERE user_id = %s AND item_type = %s AND item_id = %s",
+            (user_id, item_type, item_id),
+        )
+        if cur.fetchone() is None:
+            cur.execute(
+                "INSERT INTO user_favorites (user_id, item_type, item_id, note) VALUES (%s, %s, %s, %s)",
+                (user_id, item_type, item_id, note),
+            )
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def remove_favorite(user_id: int, item_type: str, item_id: int) -> bool:
+    """取消收藏。返回是否删除成功。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            "DELETE FROM user_favorites WHERE user_id = %s AND item_type = %s AND item_id = %s",
+            (user_id, item_type, item_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def is_favorited(user_id: int, item_type: str, item_id: int) -> bool:
+    """判断用户是否已收藏某条目。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            "SELECT 1 FROM user_favorites WHERE user_id = %s AND item_type = %s AND item_id = %s",
+            (user_id, item_type, item_id),
+        )
+        return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
+def list_favorites(user_id: int, item_type: Optional[str] = None) -> List[Dict[str, Any]]:
+    """列出用户收藏；收藏诗词时联表带出诗文标题/作者/朝代。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        if item_type == "poem":
+            # 收藏的古诗文条目：联表 library_items 带出标题等信息
+            cur.execute(
+                """
+                SELECT f.id, f.item_type, f.item_id, f.note, f.created_at,
+                       i.title, i.author, i.dynasty, i.highlight, i.excerpt, i.category_slug
+                FROM user_favorites f
+                LEFT JOIN library_items i ON i.id = f.item_id
+                WHERE f.user_id = %s AND f.item_type = %s
+                ORDER BY f.created_at DESC
+                """,
+                (user_id, item_type),
+            )
+        elif item_type == "word":
+            # 生词本：note 字段存释义
+            cur.execute(
+                """
+                SELECT f.id, f.item_type, f.item_id, f.note, f.created_at
+                FROM user_favorites f
+                WHERE f.user_id = %s AND f.item_type = %s
+                ORDER BY f.created_at DESC
+                """,
+                (user_id, item_type),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT f.id, f.item_type, f.item_id, f.note, f.created_at
+                FROM user_favorites f
+                WHERE f.user_id = %s
+                ORDER BY f.created_at DESC
+                """,
+                (user_id,),
+            )
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def count_favorites(user_id: int, item_type: Optional[str] = None) -> int:
+    """统计用户收藏数量。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        if item_type:
+            cur.execute(
+                "SELECT COUNT(1) AS c FROM user_favorites WHERE user_id = %s AND item_type = %s",
+                (user_id, item_type),
+            )
+        else:
+            cur.execute("SELECT COUNT(1) AS c FROM user_favorites WHERE user_id = %s", (user_id,))
+        return int(cur.fetchone()["c"])
+    finally:
+        conn.close()
+
+
+def list_favorite_item_ids(user_id: int, item_type: str) -> set:
+    """返回用户已收藏的该类型条目 id 集合（供前端标记收藏状态）。"""
+    conn = _connect()
+    try:
+        cur = _cursor(conn)
+        cur.execute(
+            "SELECT item_id FROM user_favorites WHERE user_id = %s AND item_type = %s",
+            (user_id, item_type),
+        )
+        return {int(r["item_id"]) for r in cur.fetchall()}
     finally:
         conn.close()

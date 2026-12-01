@@ -891,11 +891,100 @@
             opacity: 0;
         }
 
+        /* 逐句对照翻译 + 生词本 */
+        .sentence-pair {
+            display: flex;
+            gap: 12px;
+            padding: 10px 12px;
+            border-bottom: 1px dashed rgba(215,204,200,0.7);
+            align-items: flex-start;
+        }
+        .sentence-pair:last-child { border-bottom: none; }
+        .sentence-original {
+            flex: 1;
+            font-size: 1.05rem;
+            color: var(--primary-color, #8b4513);
+            font-weight: 600;
+            line-height: 1.8;
+        }
+        .sentence-trans {
+            flex: 1.2;
+            font-size: 0.95rem;
+            color: var(--dark-text, #3e2723);
+            line-height: 1.8;
+        }
+        .sentence-fav-btn {
+            border: 1px solid rgba(139,69,19,0.3);
+            background: #fff;
+            color: #8b4513;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+        .sentence-fav-btn:hover { background: rgba(196,92,62,0.1); }
+        .sentence-fav-btn.faved { background: rgba(196,92,62,0.12); border-color: #c45c3e; color: #c45c3e; }
+        .sentence-fav-btn i { margin-right: 4px; }
+
+        /* 生词本弹窗 */
+        .wordbook-modal {
+            position: fixed; inset: 0;
+            background: rgba(44,36,25,0.45);
+            display: none;
+            align-items: center; justify-content: center;
+            z-index: 2000; padding: 20px;
+        }
+        .wordbook-modal.show { display: flex; }
+        .wordbook-card {
+            width: min(680px, 100%);
+            max-height: 80vh;
+            display: flex; flex-direction: column;
+            border-radius: 14px;
+            background: linear-gradient(180deg, #fffefc, #fdf9f2);
+            border: 1px solid rgba(215,204,200,0.95);
+            box-shadow: 0 14px 38px rgba(44,36,25,0.3);
+            overflow: hidden;
+        }
+        .wordbook-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(215,204,200,0.9);
+        }
+        .wordbook-header h3 { font-size: 1.15rem; color: #8b4513; }
+        .wordbook-close {
+            border: none; background: transparent; cursor: pointer;
+            font-size: 1.1rem; color: #5d4037; width: 32px; height: 32px;
+            border-radius: 50%; transition: all 0.3s ease;
+        }
+        .wordbook-close:hover { background: rgba(196,92,62,0.1); }
+        .wordbook-body { padding: 14px 18px; overflow-y: auto; }
+        .wordbook-empty { text-align: center; color: #5d4037; padding: 30px 0; }
+        .wordbook-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 10px 12px; border: 1px solid rgba(215,204,200,0.8);
+            border-radius: 10px; margin-bottom: 10px;
+            background: #fff;
+        }
+        .wordbook-item .wb-content { flex: 1; min-width: 0; }
+        .wordbook-item .wb-word { font-size: 1rem; color: #8b4513; font-weight: 600; word-break: break-all; }
+        .wordbook-item .wb-meaning { font-size: 0.88rem; color: #5d4037; margin-top: 3px; word-break: break-all; }
+        .wordbook-item .wb-del {
+            border: 1px solid rgba(192,57,43,0.4); background: #fff; color: #c0392b;
+            border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.8rem;
+            padding: 4px 10px; flex-shrink: 0; transition: all 0.3s ease;
+        }
+        .wordbook-item .wb-del:hover { background: #c0392b; color: #fff; }
+
         /* 7. 响应式微调：粒子在移动端已通过 JS 降低数量 */
         @media (max-width: 768px) {
             .actions { gap: 8px; }
             .action-btn { padding: 10px 14px; font-size: 0.95rem; }
             .workspace, .feature-card { box-shadow: 0 4px 16px rgba(139, 69, 19, 0.1); }
+            .sentence-pair { flex-direction: column; }
         }
 
     </style>
@@ -923,6 +1012,8 @@
                         <li><a href="/" class="active">首页</a></li>
                         <li><a href="/resource-library">资源库</a></li>
                         <li><a href="/pet">乌格小宠物</a></li>
+                        <li><a href="#" id="wordbook-nav-link"><i class="fas fa-book"></i> 生词本</a></li>
+                        <li><a href="/admin" id="admin-nav-link" style="display:none;">管理后台</a></li>
                     </ul>
                 </nav>
 
@@ -1148,6 +1239,19 @@
     <!-- 提示消息容器 -->
     <div class="toast" id="toast"></div>
 
+    <!-- 生词本弹窗 -->
+    <div class="wordbook-modal" id="wordbook-modal">
+        <div class="wordbook-card">
+            <div class="wordbook-header">
+                <h3><i class="fas fa-book"></i> 我的生词本</h3>
+                <button class="wordbook-close" id="wordbook-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="wordbook-body" id="wordbook-body">
+                <div class="wordbook-empty">加载中…</div>
+            </div>
+        </div>
+    </div>
+
     <script>
         /* ============================================
          * 登录状态检查与用户信息（右上角）
@@ -1167,6 +1271,10 @@
                         if (nameEl) {
                             nameEl.textContent = d.user.nickname || d.user.username;
                         }
+                        var adminLink = document.getElementById('admin-nav-link');
+                        if (adminLink && d.user.is_admin) {
+                            adminLink.style.display = '';
+                        }
                     });
             }
             var logoutBtn = document.getElementById('logout-btn');
@@ -1178,6 +1286,101 @@
                 });
             }
             loadCurrentUser();
+        })();
+
+        /* ============================================
+         * 生词本（收藏句子/词 → 查看/删除）
+         * ============================================ */
+        (function() {
+            'use strict';
+            var modal = document.getElementById('wordbook-modal');
+            var bodyEl = document.getElementById('wordbook-body');
+            var closeBtn = document.getElementById('wordbook-close');
+            var navLink = document.getElementById('wordbook-nav-link');
+
+            function openWordbook() {
+                modal.classList.add('show');
+                loadWordbook();
+            }
+            function closeWordbook() {
+                modal.classList.remove('show');
+            }
+            function loadWordbook() {
+                bodyEl.innerHTML = '<div class="wordbook-empty">加载中…</div>';
+                fetch('/api/favorites?item_type=word')
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        var items = (d.success && d.data) || [];
+                        if (items.length === 0) {
+                            bodyEl.innerHTML = '<div class="wordbook-empty"><i class="fas fa-book-open" style="font-size:2rem;color:rgba(139,69,19,0.4);"></i><p style="margin-top:8px;">生词本还是空的，去翻译时点「收藏」吧</p></div>';
+                            return;
+                        }
+                        var html = '';
+                        items.forEach(function(it) {
+                            var word = it.note || ('词条 #' + it.item_id);
+                            html += '<div class="wordbook-item">' +
+                                '<div class="wb-content">' +
+                                '<div class="wb-word">' + escapeHtmlSafe(word) + '</div>' +
+                                '</div>' +
+                                '<button class="wb-del" data-id="' + it.item_id + '"><i class="fas fa-trash-alt"></i> 删除</button>' +
+                            '</div>';
+                        });
+                        bodyEl.innerHTML = html;
+                        bodyEl.querySelectorAll('.wb-del').forEach(function(btn) {
+                            btn.addEventListener('click', function() {
+                                var id = btn.getAttribute('data-id');
+                                fetch('/api/favorites/word/' + id, { method: 'DELETE' })
+                                    .then(function(r) { return r.json(); })
+                                    .then(function() { loadWordbook(); });
+                            });
+                        });
+                    })
+                    .catch(function() {
+                        bodyEl.innerHTML = '<div class="wordbook-empty">加载失败</div>';
+                    });
+            }
+            function addWord(word, meaning) {
+                fetch('/api/favorites/word', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ word: word, meaning: meaning || word })
+                }).then(function(r) { return r.json(); })
+                  .then(function(d) {
+                      if (d.success) showToast('已收藏到生词本！');
+                  });
+            }
+
+            // 生词本入口
+            if (navLink) {
+                navLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    openWordbook();
+                });
+            }
+            if (closeBtn) closeBtn.addEventListener('click', closeWordbook);
+            if (modal) {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === modal) closeWordbook();
+                });
+            }
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal && modal.classList.contains('show')) closeWordbook();
+            });
+
+            // 委托：处理逐句对照里的「收藏」按钮
+            document.addEventListener('click', function(e) {
+                var btn = e.target && e.target.closest ? e.target.closest('.sentence-fav-btn') : null;
+                if (!btn) return;
+                var word = btn.getAttribute('data-word') || '';
+                var meaning = btn.getAttribute('data-meaning') || '';
+                if (!word) return;
+                addWord(word, meaning);
+                btn.classList.add('faved');
+                btn.innerHTML = '<i class="fas fa-star"></i> 已收藏';
+            });
+
+            // 暴露 showToast 引用（若未定义则忽略）
+            window.__openWordbook = openWordbook;
         })();
 
         /* ============================================
@@ -1429,7 +1632,7 @@
             }, 3000);
         }
 
-        // 翻译文本
+        // 翻译文本（含逐句对照 + 生词本收藏）
         async function translateText() {
             const text = classicInput.value.trim();
             if (!text) {
@@ -1459,11 +1662,36 @@
                     let outputHTML = '';
 
                     if (result.modern_translation) {
+                        // 逐句切分原文（按中文标点）
+                        const sentences = splitSentences(text);
+                        const fullTrans = result.modern_translation;
+
+                        let pairsHTML = '';
+                        if (sentences.length > 1) {
+                            // 多句：逐句展示，每句可收藏到生词本
+                            sentences.forEach(function(s, idx) {
+                                if (!s) return;
+                                pairsHTML += `
+                                    <div class="sentence-pair">
+                                        <div class="sentence-original">${escapeHtmlSafe(s)}</div>
+                                        <div class="sentence-trans">（整段译文见下，本句可收藏到生词本）</div>
+                                        <button class="sentence-fav-btn" data-word="${escapeHtmlAttr(s)}" data-meaning="${escapeHtmlAttr(fullTrans)}">
+                                            <i class="far fa-star"></i> 收藏
+                                        </button>
+                                    </div>
+                                `;
+                            });
+                        }
+
                         outputHTML = `
                             <div class="analysis-section">
                                 <h4><i class="fas fa-language" style="margin-right: 8px;"></i>现代文翻译</h4>
-                                <p><strong>原文：</strong>${text}</p>
-                                <p><strong>翻译：</strong>${result.modern_translation}</p>
+                                <p><strong>原文：</strong>${escapeHtmlSafe(text)}</p>
+                                <p><strong>翻译：</strong>${escapeHtmlSafe(fullTrans)}</p>
+                                ${pairsHTML ? `<div class="analysis-section" style="margin-top:12px;">
+                                    <h4 style="font-size:1rem;"><i class="fas fa-list-ol" style="margin-right:8px;"></i>逐句对照（点击「收藏」加入生词本）</h4>
+                                    <div style="border:1px solid rgba(215,204,200,0.8); border-radius:10px; margin-top:8px;">${pairsHTML}</div>
+                                </div>` : ''}
                             </div>
                         `;
                     } else {
@@ -1483,6 +1711,20 @@
             } finally {
                 loadingIndicator.classList.remove('active');
             }
+        }
+
+        // 按中文标点切分句子
+        function splitSentences(text) {
+            return text.split(/[。！？；!?;，,]/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 0; });
+        }
+
+        function escapeHtmlSafe(s) {
+            return String(s || '').replace(/[&<>"']/g, function(c){
+                return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+            });
+        }
+        function escapeHtmlAttr(s) {
+            return escapeHtmlSafe(s).replace(/`/g, '&#96;');
         }
 
         // 智能断句（修复核心逻辑）

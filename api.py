@@ -32,6 +32,11 @@ from resource_library_db import (
     create_user,
     get_user_by_username,
     get_user_by_id,
+    # 管理员功能
+    list_all_users,
+    set_user_admin,
+    delete_user,
+    get_platform_stats,
     # 小宠物对话与知识图谱
     create_session,
     add_message,
@@ -43,6 +48,13 @@ from resource_library_db import (
     get_graph_stats,
     delete_graph_entity,
     clear_graph,
+    # 收藏功能
+    add_favorite,
+    remove_favorite,
+    is_favorited,
+    list_favorites,
+    count_favorites,
+    list_favorite_item_ids,
 )
 
 
@@ -64,6 +76,12 @@ def current_user() -> Dict:
     return get_user_by_id(user_id)
 
 
+def _now_iso() -> str:
+    """返回当前 UTC 时间的 ISO 8601 字符串。"""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 def login_required(f):
     """API 接口登录校验装饰器。"""
     @wraps(f)
@@ -71,6 +89,19 @@ def login_required(f):
         user = current_user()
         if not user:
             return jsonify({'error': '未登录', 'code': 'unauthorized'}), 401
+        return f(user, *args, **kwargs)
+    return wrapper
+
+
+def admin_required(f):
+    """管理员权限校验装饰器（需先登录且 is_admin=True）。"""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        user = current_user()
+        if not user:
+            return jsonify({'error': '未登录', 'code': 'unauthorized'}), 401
+        if not user.get('is_admin'):
+            return jsonify({'error': '无管理员权限', 'code': 'forbidden'}), 403
         return f(user, *args, **kwargs)
     return wrapper
 
@@ -472,6 +503,16 @@ def login_page():
     return render_template('login.html')
 
 
+@app.route('/admin')
+def admin_page():
+    user = current_user()
+    if not user:
+        return redirect('/login')
+    if not user.get('is_admin'):
+        return redirect('/')
+    return render_template('admin.html')
+
+
 # =========================
 # 用户认证 API（注册 / 登录 / 登出 / 当前用户）
 # =========================
@@ -481,6 +522,7 @@ def api_register():
     username = (data.get('username') or '').strip()
     password = (data.get('password') or '')
     nickname = (data.get('nickname') or '').strip()
+    admin_code = (data.get('admin_code') or '').strip()
 
     if not username or not password:
         return jsonify({'success': False, 'error': '用户名和密码不能为空'}), 400
@@ -489,13 +531,17 @@ def api_register():
     if len(password) < 6:
         return jsonify({'success': False, 'error': '密码至少 6 位'}), 400
 
-    user_id = create_user(username, _hash_password(password), nickname or username)
+    # 管理员密码校验：填对则成为管理员，填错/不填则为普通用户
+    admin_password = os.getenv('ADMIN_PASSWORD', '135792468@w')
+    is_admin = bool(admin_code) and admin_code == admin_password
+
+    user_id = create_user(username, _hash_password(password), nickname or username, is_admin=is_admin)
     if user_id is None:
         return jsonify({'success': False, 'error': '用户名已被注册'}), 409
 
     # 注册成功即自动登录
     session['user_id'] = user_id
-    return jsonify({'success': True, 'user': {'id': user_id, 'username': username, 'nickname': nickname or username}})
+    return jsonify({'success': True, 'user': {'id': user_id, 'username': username, 'nickname': nickname or username, 'is_admin': is_admin}})
 
 
 @app.route('/api/auth/login', methods=['POST'])
@@ -512,7 +558,7 @@ def api_login():
         return jsonify({'success': False, 'error': '用户名或密码错误'}), 401
 
     session['user_id'] = user['id']
-    return jsonify({'success': True, 'user': {'id': user['id'], 'username': user['username'], 'nickname': user['nickname']}})
+    return jsonify({'success': True, 'user': {'id': user['id'], 'username': user['username'], 'nickname': user['nickname'], 'is_admin': user['is_admin']}})
 
 
 @app.route('/api/auth/logout', methods=['POST'])
@@ -526,7 +572,115 @@ def api_me():
     user = current_user()
     if not user:
         return jsonify({'success': True, 'user': None})
-    return jsonify({'success': True, 'user': {'id': user['id'], 'username': user['username'], 'nickname': user['nickname']}})
+    return jsonify({'success': True, 'user': {'id': user['id'], 'username': user['username'], 'nickname': user['nickname'], 'is_admin': user['is_admin']}})
+
+
+# =========================
+# 管理员 API
+# =========================
+@app.route('/api/admin/stats', methods=['GET'])
+@admin_required
+def admin_stats(user):
+    """平台全局统计看板。"""
+    stats = get_platform_stats()
+    return jsonify({'success': True, 'data': stats})
+
+
+@app.route('/api/admin/users', methods=['GET'])
+@admin_required
+def admin_users(user):
+    """列出所有用户及各自数据概况。"""
+    users = list_all_users()
+    return jsonify({'success': True, 'data': users})
+
+
+@app.route('/api/admin/users/<int:target_id>/admin', methods=['PUT'])
+@admin_required
+def admin_set_admin(user, target_id):
+    """设置/取消指定用户的管理员身份。"""
+    data = request.get_json(silent=True) or {}
+    is_admin = bool(data.get('is_admin', False))
+    if target_id == user['id']:
+        return jsonify({'success': False, 'error': '不能修改自己的管理员权限'}), 400
+    ok = set_user_admin(target_id, is_admin)
+    if not ok:
+        return jsonify({'success': False, 'error': '用户不存在'}), 404
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/users/<int:target_id>', methods=['DELETE'])
+@admin_required
+def admin_delete_user(user, target_id):
+    """删除指定用户。"""
+    if target_id == user['id']:
+        return jsonify({'success': False, 'error': '不能删除自己'}), 400
+    ok = delete_user(target_id)
+    if not ok:
+        return jsonify({'success': False, 'error': '用户不存在'}), 404
+    return jsonify({'success': True})
+
+
+# =========================
+# 收藏 API（资源库条目 + 生词本）
+# =========================
+@app.route('/api/favorites', methods=['GET'])
+@login_required
+def favorites_list(user):
+    """列出当前用户的收藏；item_type 可选（poem=古诗文 / word=生词）。"""
+    item_type = request.args.get('item_type')
+    items = list_favorites(user['id'], item_type=item_type)
+    return jsonify({'success': True, 'data': items})
+
+
+@app.route('/api/favorites', methods=['POST'])
+@login_required
+def favorites_add(user):
+    """收藏一个条目。body: {item_type, item_id, note}"""
+    data = request.get_json(silent=True) or {}
+    item_type = (data.get('item_type') or 'poem').strip()
+    try:
+        item_id = int(data.get('item_id'))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': '缺少有效的 item_id'}), 400
+    note = (data.get('note') or '').strip()
+
+    if item_type not in ('poem', 'word'):
+        return jsonify({'success': False, 'error': '无效的 item_type'}), 400
+
+    add_favorite(user['id'], item_type, item_id, note)
+    return jsonify({'success': True, 'favorited': True})
+
+
+@app.route('/api/favorites/<item_type>/<int:item_id>', methods=['DELETE'])
+@login_required
+def favorites_remove(user, item_type, item_id):
+    """取消收藏。"""
+    ok = remove_favorite(user['id'], item_type, item_id)
+    return jsonify({'success': True, 'favorited': False, 'removed': ok})
+
+
+@app.route('/api/favorites/status/<item_type>', methods=['GET'])
+@login_required
+def favorites_status(user, item_type):
+    """返回当前用户已收藏的该类型条目 id 列表（供前端标记）。"""
+    ids = list_favorite_item_ids(user['id'], item_type)
+    return jsonify({'success': True, 'data': list(ids)})
+
+
+@app.route('/api/favorites/word', methods=['POST'])
+@login_required
+def favorites_add_word(user):
+    """收藏生词（专用接口）。body: {word, meaning}"""
+    data = request.get_json(silent=True) or {}
+    word = (data.get('word') or '').strip()
+    meaning = (data.get('meaning') or '').strip()
+    if not word:
+        return jsonify({'success': False, 'error': '缺少生词内容'}), 400
+    # 生词本用 note 存释义，item_id 用 word 的 hash 保证唯一性
+    import hashlib as _hl
+    item_id = int(_hl.md5(word.encode('utf-8')).hexdigest()[:8], 16)
+    add_favorite(user['id'], 'word', item_id, meaning or word)
+    return jsonify({'success': True, 'favorited': True})
 
 
 # =========================
@@ -633,6 +787,23 @@ def pet_graph_stats(user):
     """返回当前用户的知识图谱统计信息。"""
     stats = get_graph_stats(user_id=user['id'])
     return jsonify({'success': True, 'data': stats})
+
+
+@app.route('/api/pet/graph/export', methods=['GET'])
+@login_required
+def pet_graph_export(user):
+    """导出当前用户知识图谱为结构化 JSON（含节点/边/统计）。"""
+    graph = get_graph(user_id=user['id'])
+    stats = get_graph_stats(user_id=user['id'])
+    return jsonify({
+        'success': True,
+        'data': {
+            'nodes': graph['nodes'],
+            'edges': graph['edges'],
+            'stats': stats,
+            'exported_at': _now_iso(),
+        }
+    })
 
 
 @app.route('/api/pet/graph/entity/<int:entity_id>', methods=['DELETE'])

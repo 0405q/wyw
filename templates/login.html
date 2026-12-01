@@ -217,6 +217,10 @@
             <label>确认密码</label>
             <input id="reg-password2" type="password" placeholder="再次输入密码" autocomplete="new-password" />
           </div>
+          <div class="field">
+            <label>管理员密码（可选）</label>
+            <input id="reg-admin-code" type="password" placeholder="仅管理员需填写，普通用户留空" autocomplete="off" />
+          </div>
           <button class="submit-btn" id="reg-submit" type="button">注 册</button>
           <p class="auth-tip">已有账号？<a href="javascript:void(0)" id="goto-login" style="color:var(--accent-color)">去登录</a></p>
         </div>
@@ -294,11 +298,12 @@
       var nickname = document.getElementById('reg-nickname').value.trim();
       var password = document.getElementById('reg-password').value;
       var password2 = document.getElementById('reg-password2').value;
+      var adminCode = document.getElementById('reg-admin-code').value.trim();
       if (!username || !password){ showError('请输入用户名和密码'); return; }
       if (password !== password2){ showError('两次输入的密码不一致'); return; }
       var btn = this; btn.disabled = true; btn.textContent = '注册中…';
       try {
-        var data = await postJSON('/api/auth/register', {username: username, password: password, nickname: nickname});
+        var data = await postJSON('/api/auth/register', {username: username, password: password, nickname: nickname, admin_code: adminCode});
         if (data.success){ window.location.href = '/pet'; }
         else { showError(data.error || '注册失败'); }
       } catch(e){ showError('网络错误，请稍后重试'); }

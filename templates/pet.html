@@ -364,6 +364,46 @@
     }
     .stat-item{ display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--light-text); }
     .stat-item b{ color: var(--primary-dark); font-size: 1.05rem; }
+
+    /* 图谱筛选栏 + 类型统计面板 */
+    .graph-filter-bar{
+      display: flex; align-items: flex-end; gap: 14px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-color);
+      background: #fdfaf4;
+      flex-wrap: wrap;
+    }
+    .filter-group{ display: flex; flex-direction: column; gap: 4px; }
+    .filter-group label{ font-size: 0.72rem; color: var(--light-text); }
+    .filter-group select{
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      font-family: inherit;
+      font-size: 0.85rem;
+      background: #fff;
+      color: var(--dark-text);
+      outline: none;
+      min-width: 110px;
+    }
+    .filter-group select:focus{ border-color: var(--accent-color); }
+    .graph-type-stats{
+      padding: 10px 20px 14px;
+      border-top: 1px solid var(--border-color);
+      background: #fff;
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .type-chip{
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: var(--dark-text);
+      background: #f9f3e9;
+      border: 1px solid var(--border-color);
+    }
+    .type-chip .dot{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .type-chip b{ color: var(--primary-dark); }
     .graph-empty{
       height: 100%;
       display: flex;
@@ -411,6 +451,7 @@
         <a href="/">首页</a>
         <a href="/resource-library">资源库</a>
         <a href="/pet" class="active">乌格小宠物</a>
+        <a href="/admin" id="admin-nav-link" style="display:none;">管理后台</a>
       </nav>
       <div class="user-box">
         <span class="user-name" id="user-name">未登录</span>
@@ -459,9 +500,21 @@
       <div class="panel-header">
         <h2><i class="fas fa-project-diagram" style="color:var(--accent-color)"></i> 我的知识图谱</h2>
         <div class="graph-actions">
-          <span class="sub">拖节点到垃圾桶可删除</span>
+          <button class="clear-graph-btn" id="export-png-btn" title="导出图谱为图片" style="border-color: rgba(41,128,185,0.4); color:#2980b9;"><i class="fas fa-image"></i> 导出图片</button>
+          <button class="clear-graph-btn" id="export-json-btn" title="导出图谱数据" style="border-color: rgba(39,174,96,0.4); color:#27ae60;"><i class="fas fa-file-code"></i> 导出数据</button>
           <button class="clear-graph-btn" id="clear-graph-btn" title="一键清空知识图谱"><i class="fas fa-eraser"></i> 一键清空</button>
         </div>
+      </div>
+      <div class="graph-filter-bar">
+        <div class="filter-group">
+          <label>实体类型</label>
+          <select id="filter-type"><option value="">全部类型</option></select>
+        </div>
+        <div class="filter-group">
+          <label>关系类型</label>
+          <select id="filter-relation"><option value="">全部关系</option></select>
+        </div>
+        <button class="new-chat-btn" id="reset-filter-btn" style="padding:6px 12px; font-size:0.82rem;"><i class="fas fa-undo"></i> 重置</button>
       </div>
       <div class="graph-wrap">
         <div id="graph-chart"></div>
@@ -478,6 +531,7 @@
         <div class="stat-item"><i class="fas fa-circle-nodes"></i> 节点 <b id="stat-nodes">0</b></div>
         <div class="stat-item"><i class="fas fa-link"></i> 关系 <b id="stat-edges">0</b></div>
       </div>
+      <div class="graph-type-stats" id="graph-type-stats"></div>
     </div>
   </div>
 
@@ -490,6 +544,10 @@
     var newChatBtn = document.getElementById('new-chat-btn');
     var graphChart = echarts.init(document.getElementById('graph-chart'));
     var graphEmpty = document.getElementById('graph-empty');
+    // 缓存原始图谱数据（用于筛选、导出）
+    var rawGraph = { nodes: [], edges: [] };
+    var filterType = '';
+    var filterRelation = '';
 
     // ===== 登录状态检查与用户信息 =====
     var currentUser = null;
@@ -504,6 +562,10 @@
           }
           currentUser = d.user;
           document.getElementById('user-name').textContent = d.user.nickname || d.user.username;
+          var adminLink = document.getElementById('admin-nav-link');
+          if (adminLink && d.user.is_admin) {
+            adminLink.style.display = '';
+          }
           return d.user;
         });
     }
@@ -626,72 +688,212 @@
         .then(r => r.json())
         .then(d => {
           if (!d.success) return;
-          var nodes = d.data.nodes || [];
-          var edges = d.data.edges || [];
-          document.getElementById('stat-nodes').textContent = nodes.length;
-          document.getElementById('stat-edges').textContent = edges.length;
-
-          if (nodes.length === 0){
-            graphChart.clear();
-            graphEmpty.style.display = 'flex';
-            document.getElementById('graph-chart').style.display = 'none';
-            return;
-          }
-          graphEmpty.style.display = 'none';
-          document.getElementById('graph-chart').style.display = 'block';
-
-          var echNodes = nodes.map(function(n){
-            return {
-              id: String(n.id),
-              name: n.name,
-              symbolSize: 30,
-              category: n.entity_type || '未分类',
-              itemStyle: { color: colorFor(n.entity_type) },
-              label: { show: true, fontSize: 12, color: '#3e2723' }
-            };
-          });
-          var echEdges = edges.map(function(e){
-            return {
-              source: String(e.source_id),
-              target: String(e.target_id),
-              label: { show: true, formatter: e.relation, fontSize: 10, color: '#a0522d' },
-              lineStyle: { color: '#d7ccc8', width: 1.5, curveness: 0.1 }
-            };
-          });
-
-          var categories = [];
-          var seen = {};
-          nodes.forEach(function(n){
-            var t = n.entity_type || '未分类';
-            if (!seen[t]){ seen[t] = true; categories.push({ name: t, itemStyle: { color: colorFor(t) } }); }
-          });
-
-          graphChart.setOption({
-            tooltip: { formatter: function(p){
-              if (p.dataType === 'edge') return p.data.label.formatter || '';
-              return p.name + (p.data.category ? '（' + p.data.category + '）' : '');
-            }},
-            legend: categories.length > 0 ? [{ data: categories.map(c => c.name), bottom: 0, textStyle: { fontSize: 11 } }] : [],
-            series: [{
-              type: 'graph',
-              layout: 'force',
-              data: echNodes,
-              links: echEdges,
-              categories: categories,
-              roam: true,
-              draggable: true,
-              force: { repulsion: 180, edgeLength: 90, gravity: 0.08 },
-              label: { show: true, position: 'right', fontSize: 12 },
-              lineStyle: { color: '#d7ccc8', width: 1.5 },
-              emphasis: { focus: 'adjacency', lineStyle: { width: 3 } }
-            }]
-          }, true);
-
-          // ===== 拖拽节点到垃圾桶删除 =====
-          setupTrashDrop();
+          rawGraph = { nodes: d.data.nodes || [], edges: d.data.edges || [] };
+          // 刷新筛选下拉选项
+          buildFilterOptions();
+          renderGraph();
+          loadGraphStats();
         })
         .catch(function(){});
     }
+
+    // 根据筛选条件过滤图谱数据
+    function getFilteredGraph(){
+      var nodes = rawGraph.nodes;
+      var edges = rawGraph.edges;
+      if (filterType || filterRelation){
+        var nodeIds = {};
+        nodes.forEach(function(n){ nodeIds[String(n.id)] = true; });
+        edges = edges.filter(function(e){
+          var okType = true, okRel = true;
+          if (filterType){
+            var s = nodes.find(function(n){ return String(n.id) === String(e.source_id); });
+            var t = nodes.find(function(n){ return String(n.id) === String(e.target_id); });
+            var st = s ? (s.entity_type || '未分类') : '';
+            var tt = t ? (t.entity_type || '未分类') : '';
+            okType = (st === filterType || tt === filterType);
+          }
+          if (filterRelation){
+            okRel = (e.relation === filterRelation);
+          }
+          return okType && okRel;
+        });
+        // 只保留有边相连的节点
+        var keepIds = {};
+        edges.forEach(function(e){ keepIds[String(e.source_id)] = true; keepIds[String(e.target_id)] = true; });
+        nodes = nodes.filter(function(n){ return keepIds[String(n.id)]; });
+      }
+      return { nodes: nodes, edges: edges };
+    }
+
+    // 构建筛选下拉选项
+    function buildFilterOptions(){
+      var typeSel = document.getElementById('filter-type');
+      var relSel = document.getElementById('filter-relation');
+      var types = {};
+      var rels = {};
+      rawGraph.nodes.forEach(function(n){ types[n.entity_type || '未分类'] = true; });
+      rawGraph.edges.forEach(function(e){ if (e.relation) rels[e.relation] = true; });
+
+      var curType = typeSel.value;
+      var curRel = relSel.value;
+      typeSel.innerHTML = '<option value="">全部类型</option>';
+      Object.keys(types).sort().forEach(function(t){
+        var opt = document.createElement('option');
+        opt.value = t; opt.textContent = t;
+        typeSel.appendChild(opt);
+      });
+      relSel.innerHTML = '<option value="">全部关系</option>';
+      Object.keys(rels).sort().forEach(function(r){
+        var opt = document.createElement('option');
+        opt.value = r; opt.textContent = r;
+        relSel.appendChild(opt);
+      });
+      typeSel.value = curType;
+      relSel.value = curRel;
+    }
+
+    function renderGraph(){
+      var filtered = getFilteredGraph();
+      var nodes = filtered.nodes;
+      var edges = filtered.edges;
+      document.getElementById('stat-nodes').textContent = nodes.length;
+      document.getElementById('stat-edges').textContent = edges.length;
+
+      if (nodes.length === 0){
+        graphChart.clear();
+        graphEmpty.style.display = 'flex';
+        document.getElementById('graph-chart').style.display = 'none';
+        return;
+      }
+      graphEmpty.style.display = 'none';
+      document.getElementById('graph-chart').style.display = 'block';
+
+      var echNodes = nodes.map(function(n){
+        return {
+          id: String(n.id),
+          name: n.name,
+          symbolSize: 30,
+          category: n.entity_type || '未分类',
+          itemStyle: { color: colorFor(n.entity_type) },
+          label: { show: true, fontSize: 12, color: '#3e2723' }
+        };
+      });
+      var echEdges = edges.map(function(e){
+        return {
+          source: String(e.source_id),
+          target: String(e.target_id),
+          label: { show: true, formatter: e.relation, fontSize: 10, color: '#a0522d' },
+          lineStyle: { color: '#d7ccc8', width: 1.5, curveness: 0.1 }
+        };
+      });
+
+      var categories = [];
+      var seen = {};
+      nodes.forEach(function(n){
+        var t = n.entity_type || '未分类';
+        if (!seen[t]){ seen[t] = true; categories.push({ name: t, itemStyle: { color: colorFor(t) } }); }
+      });
+
+      graphChart.setOption({
+        tooltip: { formatter: function(p){
+          if (p.dataType === 'edge') return p.data.label.formatter || '';
+          return p.name + (p.data.category ? '（' + p.data.category + '）' : '');
+        }},
+        legend: categories.length > 0 ? [{ data: categories.map(c => c.name), bottom: 0, textStyle: { fontSize: 11 } }] : [],
+        series: [{
+          type: 'graph',
+          layout: 'force',
+          data: echNodes,
+          links: echEdges,
+          categories: categories,
+          roam: true,
+          draggable: true,
+          force: { repulsion: 180, edgeLength: 90, gravity: 0.08 },
+          label: { show: true, position: 'right', fontSize: 12 },
+          lineStyle: { color: '#d7ccc8', width: 1.5 },
+          emphasis: { focus: 'adjacency', lineStyle: { width: 3 } }
+        }]
+      }, true);
+
+      setupTrashDrop();
+    }
+
+    // 加载图谱统计（类型分布 / 关系分布）
+    function loadGraphStats(){
+      fetch('/api/pet/graph/stats')
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) return;
+          var el = document.getElementById('graph-type-stats');
+          if (!el) return;
+          var html = '';
+          (d.data.type_distribution || []).forEach(function(t){
+            html += '<span class="type-chip"><span class="dot" style="background:' + colorFor(t.type) + '"></span>' +
+              escapeHtmlText(t.type) + ' <b>' + t.count + '</b></span>';
+          });
+          if (d.data.relation_distribution && d.data.relation_distribution.length){
+            html += '<span class="type-chip" style="background:#fff8e1;border-color:#f1d27a;"><i class="fas fa-link" style="color:#a0522d;"></i> 关系：</span>';
+            d.data.relation_distribution.forEach(function(r){
+              html += '<span class="type-chip">' + escapeHtmlText(r.relation) + ' <b>' + r.count + '</b></span>';
+            });
+          }
+          el.innerHTML = html;
+        })
+        .catch(function(){});
+    }
+
+    function escapeHtmlText(s){
+      return String(s || '').replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    }
+
+    // ===== 导出图谱（图片 / 数据） =====
+    document.getElementById('export-png-btn').addEventListener('click', function(){
+      var url = graphChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' });
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '知识图谱_' + (new Date().toISOString().slice(0,10)) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', function(){
+      fetch('/api/pet/graph/export')
+        .then(r => r.json())
+        .then(d => {
+          if (!d.success) return;
+          var blob = new Blob([JSON.stringify(d.data, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = '知识图谱_' + (new Date().toISOString().slice(0,10)) + '.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        })
+        .catch(function(){});
+    });
+
+    // ===== 筛选事件 =====
+    document.getElementById('filter-type').addEventListener('change', function(){
+      filterType = this.value;
+      renderGraph();
+    });
+    document.getElementById('filter-relation').addEventListener('change', function(){
+      filterRelation = this.value;
+      renderGraph();
+    });
+    document.getElementById('reset-filter-btn').addEventListener('click', function(){
+      filterType = '';
+      filterRelation = '';
+      document.getElementById('filter-type').value = '';
+      document.getElementById('filter-relation').value = '';
+      renderGraph();
+    });
 
     // ===== 垃圾桶拖拽删除逻辑 =====
     var draggingNodeId = null;

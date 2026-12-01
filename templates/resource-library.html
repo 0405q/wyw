@@ -351,6 +351,15 @@
       background: rgba(196,92,62,0.08);
       border-color: rgba(196,92,62,0.5);
     }
+    .btn-small.fav{
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-small.fav.active{
+      background: rgba(196,92,62,0.12);
+      border-color: var(--cinnabar);
+      color: var(--cinnabar);
+    }
+    .btn-small.fav.active i{ color: var(--cinnabar); }
 
     .empty{
       display: grid;
@@ -451,6 +460,7 @@
             <li><a href="/">首页</a></li>
             <li><a href="/resource-library" class="active">资源库</a></li>
             <li><a href="/pet">乌格小宠物</a></li>
+            <li><a href="/admin" id="admin-nav-link" style="display:none;">管理后台</a></li>
           </ul>
         </nav>
         <div class="user-box" id="user-box">
@@ -506,9 +516,14 @@
         </div>
 
         <div class="actions-row">
-          <button class="btn cinnabar" id="refresh-btn">
-            <i class="fas fa-rotate"></i> 加载/刷新资源库
-          </button>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn cinnabar" id="refresh-btn">
+              <i class="fas fa-rotate"></i> 加载/刷新资源库
+            </button>
+            <button class="btn primary" id="my-fav-btn">
+              <i class="fas fa-star"></i> 我的收藏 <span id="fav-count" style="opacity:0.8;"></span>
+            </button>
+          </div>
           <div class="meta" id="meta-text">共 0 条</div>
         </div>
 
@@ -528,7 +543,10 @@
         <div class="detail-card" role="dialog" aria-modal="true" aria-label="诗文全文">
           <div class="detail-header">
             <div class="detail-title" id="detail-title">诗文详情</div>
-            <button class="btn-small" id="detail-close">关闭</button>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-small fav" id="detail-fav-btn"><i class="far fa-star"></i> 收藏</button>
+              <button class="btn-small" id="detail-close">关闭</button>
+            </div>
           </div>
           <div class="item-meta" id="detail-meta"></div>
           <div class="item-highlight" id="detail-highlight" style="margin-top:8px;"></div>
@@ -558,6 +576,10 @@
             }
             if (nameEl) {
               nameEl.textContent = d.user.nickname || d.user.username;
+            }
+            var adminLink = document.getElementById('admin-nav-link');
+            if (adminLink && d.user.is_admin) {
+              adminLink.style.display = '';
             }
           });
       }
@@ -631,6 +653,8 @@
         facetValue: '',
         q: ''
       };
+      var favIds = new Set();
+      var showingFavorites = false;
 
       var categoryTagsEl = document.getElementById('category-tags');
       var facetTypeEl = document.getElementById('facet-type');
@@ -646,6 +670,7 @@
       var detailBody = document.getElementById('detail-body');
       var detailSource = document.getElementById('detail-source');
       var detailClose = document.getElementById('detail-close');
+      var myFavBtn = document.getElementById('my-fav-btn');
 
       function humanFacetType(t) {
         var map = { author: '作者', theme: '题材', style: '流派', dynasty: '朝代', genre: '文体', book: '典籍' };
@@ -704,7 +729,13 @@
               (it.highlight ? '<div class="item-highlight">“' + escapeHtml(it.highlight) + '”</div>' : '') +
               (it.excerpt ? '<div class="item-excerpt">' + escapeHtml(it.excerpt) + '</div>' : '') +
               (it.source ? '<div class="item-source">出处：' + escapeHtml(it.source) + '</div>' : '') +
-              '<div class="item-actions"><button class="btn-small js-view-full" data-id="' + it.id + '">查看全文</button></div>' +
+              '<div class="item-actions">' +
+                '<button class="btn-small fav js-fav" data-id="' + it.id + '" data-faved="' + (favIds.has(it.id) ? '1' : '0') + '">' +
+                  '<i class="' + (favIds.has(it.id) ? 'fas fa-star' : 'far fa-star') + '"></i> ' +
+                  (favIds.has(it.id) ? '已收藏' : '收藏') +
+                '</button>' +
+                '<button class="btn-small js-view-full" data-id="' + it.id + '" style="margin-left:8px;">查看全文</button>' +
+              '</div>' +
             '</div>';
           listEl.insertAdjacentHTML('beforeend', html);
         }
@@ -723,6 +754,15 @@
         detailHighlight.textContent = item.highlight ? ('“' + item.highlight + '”') : '';
         detailBody.textContent = item.full_text || item.excerpt || '暂无全文内容。';
         detailSource.textContent = item.source ? ('出处：' + item.source) : '';
+
+        // 收藏按钮状态
+        var favBtn = document.getElementById('detail-fav-btn');
+        var faved = favIds.has(item.id);
+        favBtn.setAttribute('data-id', item.id);
+        favBtn.setAttribute('data-faved', faved ? '1' : '0');
+        favBtn.innerHTML = '<i class="' + (faved ? 'fas fa-star' : 'far fa-star') + '"></i> ' + (faved ? '已收藏' : '收藏');
+        favBtn.classList.toggle('active', faved);
+
         detailModal.classList.add('show');
         detailModal.setAttribute('aria-hidden', 'false');
       }
@@ -806,6 +846,80 @@
         renderItems(items);
       }
 
+      // ===== 收藏功能 =====
+      async function loadFavIds() {
+        var ids = await fetchJSON('/api/favorites/status/poem');
+        favIds = new Set(ids || []);
+        updateFavCount();
+      }
+      function updateFavCount() {
+        var el = document.getElementById('fav-count');
+        if (el) el.textContent = favIds.size ? ('(' + favIds.size + ')') : '';
+      }
+      async function toggleFav(itemId, btnEl) {
+        var isFaved = favIds.has(itemId);
+        if (isFaved) {
+          await fetch('/api/favorites/poem/' + itemId, { method: 'DELETE' }).then(r => r.json());
+          favIds.delete(itemId);
+        } else {
+          await fetch('/api/favorites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ item_type: 'poem', item_id: itemId })
+          }).then(r => r.json());
+          favIds.add(itemId);
+        }
+        updateFavCount();
+        // 更新按钮外观
+        if (btnEl) {
+          var faved = favIds.has(itemId);
+          btnEl.setAttribute('data-faved', faved ? '1' : '0');
+          btnEl.innerHTML = '<i class="' + (faved ? 'fas fa-star' : 'far fa-star') + '"></i> ' + (faved ? '已收藏' : '收藏');
+          btnEl.classList.toggle('active', faved);
+        }
+        // 若正在查看收藏列表，刷新
+        if (showingFavorites) await loadFavorites();
+      }
+      async function loadFavorites() {
+        showingFavorites = true;
+        myFavBtn.innerHTML = '<i class="fas fa-arrow-left"></i> 返回资源库';
+        var favs = await fetchJSON('/api/favorites?item_type=poem');
+        renderFavorites(favs);
+      }
+      function renderFavorites(favs) {
+        if (!favs || favs.length === 0) {
+          setMeta(0);
+          listEl.innerHTML = '<div class="empty"><div><i class="fas fa-star"></i><p>还没有收藏任何诗文，去资源库点“收藏”吧</p></div></div>';
+          return;
+        }
+        setMeta(favs.length);
+        listEl.innerHTML = '';
+        favs.forEach(function (f) {
+          var title = f.title || ('条目 #' + f.item_id);
+          var metaParts = [];
+          if (f.dynasty) metaParts.push(escapeHtml(f.dynasty));
+          if (f.author) metaParts.push(escapeHtml(f.author));
+          var metaText = metaParts.length ? metaParts.join(' / ') : '';
+          var html = '<div class="item">' +
+            '<div class="item-title">' + escapeHtml(title) + '</div>' +
+            (metaText ? '<div class="item-meta">' + metaText + '</div>' : '') +
+            (f.highlight ? '<div class="item-highlight">“' + escapeHtml(f.highlight) + '”</div>' : '') +
+            (f.excerpt ? '<div class="item-excerpt">' + escapeHtml(f.excerpt) + '</div>' : '') +
+            '<div class="item-actions">' +
+              '<button class="btn-small fav js-fav active" data-id="' + f.item_id + '" data-faved="1"><i class="fas fa-star"></i> 取消收藏</button>' +
+              '<button class="btn-small js-view-full" data-id="' + f.item_id + '" style="margin-left:8px;">查看全文</button>' +
+            '</div>' +
+          '</div>';
+          listEl.insertAdjacentHTML('beforeend', html);
+        });
+      }
+      function exitFavorites() {
+        showingFavorites = false;
+        myFavBtn.innerHTML = '<i class="fas fa-star"></i> 我的收藏 <span id="fav-count" style="opacity:0.8;"></span>';
+        updateFavCount();
+        loadItems().catch(function () {});
+      }
+
       // 事件
       facetTypeEl.addEventListener('change', function () {
         syncFacetValues();
@@ -820,12 +934,29 @@
       });
       listEl.addEventListener('click', function (e) {
         var target = e.target;
+        // 收藏按钮
+        if (target && (target.classList.contains('js-fav') || (target.parentElement && target.parentElement.classList.contains('js-fav')))) {
+          var btn = target.classList.contains('js-fav') ? target : target.parentElement;
+          var id = btn.getAttribute('data-id');
+          if (id) toggleFav(parseInt(id), btn).catch(function () {});
+          return;
+        }
+        // 查看全文
         if (!target || !target.classList.contains('js-view-full')) return;
         var id = target.getAttribute('data-id');
         if (!id) return;
         openDetail(id).catch(function () {});
       });
+      myFavBtn.addEventListener('click', function () {
+        if (showingFavorites) { exitFavorites(); }
+        else { loadFavorites().catch(function () {}); }
+      });
       detailClose.addEventListener('click', closeDetail);
+      document.getElementById('detail-fav-btn').addEventListener('click', function () {
+        var id = this.getAttribute('data-id');
+        if (!id) return;
+        toggleFav(parseInt(id), this).catch(function () {});
+      });
       detailModal.addEventListener('click', function (e) {
         if (e.target === detailModal) closeDetail();
       });
@@ -844,6 +975,7 @@
       // 启动（按需求：可预置测试文字或为空，这里默认空）
       (async function bootstrap() {
         try {
+          await loadFavIds();
           await loadCategories();
           await loadFacets();
           syncFacetValues();

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理后台 · 文言文学习平台</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root{
+      --primary-color: #8b4513;
+      --primary-dark: #6e3510;
+      --secondary-color: #d4a76a;
+      --accent-color: #a0522d;
+      --paper-bg: #f9f3e9;
+      --paper-bg-2: #f5f0e8;
+      --ink-black: #3e2723;
+      --dark-text: #3e2723;
+      --light-text: #5d4037;
+      --border-color: #d7ccc8;
+      --shadow: 0 4px 12px rgba(139, 69, 19, 0.10);
+      --transition: all 0.3s ease;
+    }
+
+    body{
+      font-family: 'Noto Serif SC', serif;
+      background-color: var(--paper-bg);
+      background-image:
+        url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 70c18-26 40-35 65-30 12 3 22 10 35 8 6-1 9-3 15-8v15c-7 5-12 7-18 8-14 2-24-6-37-10-23-7-42 1-60 25z' fill='%238b4513' fill-opacity='0.04'/%3E%3C/svg%3E");
+      color: var(--dark-text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    #particle-canvas{
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: -1; pointer-events: none;
+    }
+
+    header{
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 50%, #cd853f 100%);
+      background-size: 200% 200%;
+      animation: headerShimmer 8s ease-in-out infinite;
+      color: #fff;
+      padding: 1.2rem 0;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes headerShimmer { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .header-inner{
+      max-width: 1200px; margin: 0 auto; padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: relative; z-index: 2;
+    }
+    .logo{ display: flex; align-items: center; gap: 14px; }
+    .logo-text h1{ font-family: 'Ma Shan Zheng', cursive; font-size: 1.8rem; font-weight: normal; letter-spacing: 2px; }
+    .logo-text p{ font-size: 0.85rem; opacity: 0.9; }
+    nav a{
+      color: #fff; text-decoration: none;
+      font-size: 1rem; padding: 8px 14px;
+      border-radius: 6px; transition: var(--transition);
+    }
+    nav a:hover{ background: rgba(255,255,255,0.15); }
+    nav a.active{ background: rgba(255,255,255,0.22); }
+    .user-box{ display: flex; align-items: center; gap: 10px; color: #fff; }
+    .user-name{ font-size: 0.95rem; opacity: 0.95; }
+    .logout-btn{
+      background: rgba(255,255,255,0.15); color: #fff; border: none;
+      width: 34px; height: 34px; border-radius: 50%;
+      cursor: pointer; font-size: 0.95rem; transition: var(--transition);
+    }
+    .logout-btn:hover{ background: rgba(255,255,255,0.3); }
+
+    .container{ max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+
+    .admin-banner{
+      display: flex; align-items: center; gap: 12px;
+      background: linear-gradient(135deg, #fdf6ec, #f7ead6);
+      border: 1px solid var(--secondary-color);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .admin-banner i{ font-size: 1.8rem; color: var(--primary-color); }
+    .admin-banner h2{ font-family: 'Ma Shan Zheng', cursive; font-weight: normal; color: var(--primary-dark); }
+    .admin-banner p{ font-size: 0.9rem; color: var(--light-text); }
+
+    /* 统计卡片 */
+    .stats-grid{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card{
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+    }
+    .stat-card:hover{ transform: translateY(-3px); box-shadow: 0 8px 20px rgba(139,69,19,0.16); }
+    .stat-card .stat-value{ font-size: 2rem; font-weight: 700; color: var(--primary-color); }
+    .stat-card .stat-label{ font-size: 0.85rem; color: var(--light-text); margin-top: 4px; }
+
+    /* 用户表格 */
+    .panel{
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-header{
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--paper-bg-2);
+    }
+    .panel-header h2{ font-size: 1.1rem; color: var(--primary-dark); }
+    .panel-header h2 i{ color: var(--primary-color); }
+
+    table{ width: 100%; border-collapse: collapse; }
+    th, td{ padding: 12px 16px; text-align: left; font-size: 0.92rem; }
+    th{ background: #fdf8f0; color: var(--primary-dark); font-weight: 700; border-bottom: 2px solid var(--secondary-color); }
+    td{ border-bottom: 1px solid #f0e6d8; }
+    tr:hover td{ background: #fdfaf4; }
+    .badge{
+      display: inline-block; padding: 2px 10px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 600;
+    }
+    .badge-admin{ background: #fdecea; color: #c0392b; }
+    .badge-user{ background: #eef7ee; color: #2e7d32; }
+
+    .action-btn{
+      border: none; border-radius: 6px; padding: 6px 12px;
+      font-size: 0.82rem; cursor: pointer; transition: var(--transition);
+      margin-right: 6px;
+      font-family: 'Noto Serif SC', serif;
+    }
+    .btn-admin{
+      background: #fdecea; color: #c0392b; border: 1px solid #f5b7b1;
+    }
+    .btn-admin:hover{ background: #fadbd8; }
+    .btn-remove{
+      background: #fafafa; color: #795548; border: 1px solid #d7ccc8;
+    }
+    .btn-remove:hover{ background: #fdecea; color: #c0392b; border-color: #f5b7b1; }
+
+    .empty-tip{ padding: 40px; text-align: center; color: var(--light-text); }
+
+    .loading{ text-align: center; padding: 40px; color: var(--light-text); }
+    .toast{
+      position: fixed; top: 20px; right: 20px;
+      background: #3e2723; color: #fff;
+      padding: 12px 20px; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      opacity: 0; transform: translateY(-10px);
+      transition: var(--transition); z-index: 999;
+      pointer-events: none;
+    }
+    .toast.show{ opacity: 1; transform: translateY(0); }
+    .toast.error{ background: #c0392b; }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-text">
+          <h1>文言文学习平台 · 管理后台</h1>
+          <p>用户管理 / 数据概览 / 权限控制</p>
+        </div>
+      </div>
+      <nav>
+        <a href="/">首页</a>
+        <a href="/resource-library">资源库</a>
+        <a href="/pet">乌格小宠物</a>
+        <a href="/admin" class="active">管理后台</a>
+      </nav>
+      <div class="user-box">
+        <span class="user-name" id="user-name">管理员</span>
+        <button class="logout-btn" id="logout-btn" title="退出登录"><i class="fas fa-sign-out-alt"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="admin-banner">
+      <i class="fas fa-shield-alt"></i>
+      <div>
+        <h2>管理员控制台</h2>
+        <p>此处仅管理员可见。可查看全平台数据、管理用户账号与权限（设为管理员 / 删除用户）。</p>
+      </div>
+    </div>
+
+    <!-- 统计看板 -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="loading">加载中…</div>
+    </div>
+
+    <!-- 用户管理 -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2><i class="fas fa-users"></i> 用户管理</h2>
+        <span style="font-size:0.85rem;color:var(--light-text);" id="user-total"></span>
+      </div>
+      <div id="users-table-wrap">
+        <div class="loading">加载中…</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var STAT_LABELS = {
+      user_count: '注册用户',
+      item_count: '资源条目',
+      session_count: '对话会话',
+      message_count: '对话消息',
+      entity_count: '图谱实体',
+      relation_count: '图谱关系'
+    };
+    var STAT_ICONS = {
+      user_count: 'fa-user',
+      item_count: 'fa-book',
+      session_count: 'fa-comments',
+      message_count: 'fa-envelope',
+      entity_count: 'fa-dot-circle',
+      relation_count: 'fa-link'
+    };
+
+    function showToast(msg, isError) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (isError ? ' error' : '');
+      setTimeout(function(){ t.className = 'toast'; }, 2500);
+    }
+
+    // 退出登录
+    document.getElementById('logout-btn').addEventListener('click', function(){
+      fetch('/api/auth/logout', { method: 'POST' }).then(function(){
+        window.location.href = '/login';
+      });
+    });
+
+    // 全局 fetch 拦截 401
+    var _origFetch = window.fetch;
+    window.fetch = function(){
+      return _origFetch.apply(this, arguments).then(function(resp){
+        if (resp.status === 401) window.location.href = '/login';
+        if (resp.status === 403) showToast('无管理员权限', true);
+        return resp;
+      });
+    };
+
+    function loadMe(){
+      return fetch('/api/auth/me').then(r => r.json()).then(d => {
+        if (!d.success || !d.user) { window.location.href = '/login'; return null; }
+        document.getElementById('user-name').textContent = (d.user.nickname || d.user.username) + '（管理员）';
+        if (!d.user.is_admin) { window.location.href = '/'; return null; }
+        return d.user;
+      });
+    }
+
+    function loadStats(){
+      return fetch('/api/admin/stats').then(r => r.json()).then(d => {
+        if (!d.success) { showToast(d.error || '加载失败', true); return; }
+        var grid = document.getElementById('stats-grid');
+        grid.innerHTML = '';
+        var order = ['user_count','item_count','session_count','message_count','entity_count','relation_count'];
+        order.forEach(function(key){
+          var val = d.data[key];
+          var card = document.createElement('div');
+          card.className = 'stat-card';
+          card.innerHTML =
+            '<div class="stat-value"><i class="fas ' + STAT_ICONS[key] + '" style="font-size:1.4rem;color:var(--secondary-color);"></i>&nbsp;' + val + '</div>' +
+            '<div class="stat-label">' + STAT_LABELS[key] + '</div>';
+          grid.appendChild(card);
+        });
+      });
+    }
+
+    function renderUsers(users) {
+      var wrap = document.getElementById('users-table-wrap');
+      document.getElementById('user-total').textContent = '共 ' + users.length + ' 位用户';
+      if (!users.length) {
+        wrap.innerHTML = '<div class="empty-tip">暂无用户</div>';
+        return;
+      }
+      var html = '<table><thead><tr>' +
+        '<th>ID</th><th>用户名</th><th>昵称</th><th>角色</th>' +
+        '<th>会话数</th><th>消息数</th><th>图谱实体</th><th>注册时间</th><th>操作</th>' +
+        '</tr></thead><tbody>';
+      users.forEach(function(u){
+        var roleBadge = u.is_admin
+          ? '<span class="badge badge-admin">管理员</span>'
+          : '<span class="badge badge-user">普通用户</span>';
+        var created = u.created_at ? new Date(u.created_at).toLocaleString('zh-CN') : '';
+        var opBtn = u.is_admin
+          ? '<button class="action-btn btn-remove" onclick="toggleAdmin(' + u.id + ', false)">取消管理员</button>'
+          : '<button class="action-btn btn-admin" onclick="toggleAdmin(' + u.id + ', true)">设为管理员</button>';
+        opBtn += '<button class="action-btn btn-remove" onclick="removeUser(' + u.id + ', \'' + u.username + '\')">删除</button>';
+        html += '<tr>' +
+          '<td>' + u.id + '</td>' +
+          '<td>' + u.username + '</td>' +
+          '<td>' + (u.nickname || '-') + '</td>' +
+          '<td>' + roleBadge + '</td>' +
+          '<td>' + u.session_count + '</td>' +
+          '<td>' + u.message_count + '</td>' +
+          '<td>' + u.entity_count + '</td>' +
+          '<td style="font-size:0.8rem;color:var(--light-text);">' + created + '</td>' +
+          '<td>' + opBtn + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+    }
+
+    function loadUsers(){
+      return fetch('/api/admin/users').then(r => r.json()).then(d => {
+        if (!d.success) { showToast(d.error || '加载失败', true); return; }
+        renderUsers(d.data);
+      });
+    }
+
+    window.toggleAdmin = function(userId, makeAdmin) {
+      fetch('/api/admin/users/' + userId + '/admin', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ is_admin: makeAdmin })
+      }).then(r => r.json()).then(d => {
+        if (d.success) {
+          showToast(makeAdmin ? '已设为管理员' : '已取消管理员');
+          loadUsers();
+        } else {
+          showToast(d.error || '操作失败', true);
+        }
+      });
+    };
+
+    window.removeUser = function(userId, username) {
+      if (!confirm('确定删除用户「' + username + '」吗？其所有对话记录与知识图谱将一并删除，且不可恢复！')) return;
+      fetch('/api/admin/users/' + userId, { method: 'DELETE' })
+        .then(r => r.json()).then(d => {
+          if (d.success) {
+            showToast('已删除用户「' + username + '」');
+            loadUsers();
+            loadStats();
+          } else {
+            showToast(d.error || '删除失败', true);
+          }
+        });
+    };
+
+    // 初始化
+    loadMe().then(function(user){
+      if (!user) return;
+      loadStats();
+      loadUsers();
+    });
+  </script>
+
+  <!-- 粒子背景（与全站一致的轻量版） -->
+  <script>
+    (function () {
+      var canvas = document.getElementById('particle-canvas');
+      var ctx = canvas.getContext('2d');
+      var particles = [];
+      function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+      resize();
+      window.addEventListener('resize', resize);
+      for (var i = 0; i < 40; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 2.5 + 0.5,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3
+        });
+      }
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(function(p) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+          if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(139,69,19,0.25)';
+          ctx.fill();
+        });
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+  </script>
+</body>
+</html>
