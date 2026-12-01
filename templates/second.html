@@ -1694,33 +1694,11 @@
                     let outputHTML = '';
 
                     if (result.modern_translation) {
-                        // 逐句切分原文（按中文标点）
-                        const sentences = splitSentences(text);
-                        const fullTrans = result.modern_translation;
-
-                        let pairsHTML = '';
-                        if (sentences.length > 1) {
-                            // 多句：逐句展示原文与译文
-                            sentences.forEach(function(s, idx) {
-                                if (!s) return;
-                                pairsHTML += `
-                                    <div class="sentence-pair">
-                                        <div class="sentence-original">${escapeHtmlSafe(s)}</div>
-                                        <div class="sentence-trans">（整段译文见下）</div>
-                                    </div>
-                                `;
-                            });
-                        }
-
                         outputHTML = `
                             <div class="analysis-section">
                                 <h4><i class="fas fa-language" style="margin-right: 8px;"></i>现代文翻译</h4>
                                 <p><strong>原文：</strong>${escapeHtmlSafe(text)}</p>
-                                <p><strong>翻译：</strong>${escapeHtmlSafe(fullTrans)}</p>
-                                ${pairsHTML ? `<div class="analysis-section" style="margin-top:12px;">
-                                    <h4 style="font-size:1rem;"><i class="fas fa-list-ol" style="margin-right:8px;"></i>逐句对照</h4>
-                                    <div style="border:1px solid rgba(215,204,200,0.8); border-radius:10px; margin-top:8px;">${pairsHTML}</div>
-                                </div>` : ''}
+                                <p><strong>翻译：</strong>${escapeHtmlSafe(result.modern_translation)}</p>
                             </div>
                         `;
                     } else {
@@ -2088,14 +2066,19 @@
 
                 // 检查是否是列表项（以数字开头）
                 if (/^\d+\.\s*/.test(line)) {
-                    // 提取虚词名称（假设格式为 "1. [虚词]：..."）
-                    const match = line.match(/^\d+\.\s*\[([^\]]+)\]/);
+                    // 提取虚词名称，兼容两种格式：
+                    //   "1. [之]：..."（有方括号）
+                    //   "1. 之：..."（无方括号）
+                    const match = line.match(/^\d+\.\s*(?:\[([^\]]+)\]|([^：:]+))\s*[：:]/);
                     if (match) {
-                        const word = match[1];
-                        // 去掉编号，得到 "[虚词]：词性为...功能是...可译为..."
+                        const word = match[1] || match[2];
+                        // 去掉编号，得到虚词名及之后的解析内容
                         const rest = line.replace(/^\d+\.\s*/, '');
-                        // 去掉虚词名本身（[word]：），保留后面的解析内容
-                        const detail = rest.replace(new RegExp('^\\[' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]\\s*[：:]\\s*'), '');
+                        // 去掉虚词名本身（可能是 [word]： 或 word：），保留后面的解析内容
+                        let detail = rest.replace(
+                            new RegExp('^\\[?' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]?\\s*[：:]\\s*'),
+                            ''
+                        );
                         html += '<li class="analysis-list-item">' +
                             '<span class="analysis-term">' + escapeHtmlSafe(word) + '：</span>' + escapeHtmlSafe(detail) +
                             '<button class="funcword-fav-btn" data-word="' + escapeHtmlSafe(word) + '" data-meaning="' + escapeHtmlSafe(rest) + '" data-context="' + escapeHtmlSafe(contextText || '') + '" title="收藏到生词本">' +
